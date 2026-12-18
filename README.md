@@ -1,4 +1,3 @@
-# rust-security-scanner
 # Rust Security Scanner (RSS)
 
 **Rust Security Scanner** is a professional security analysis platform built in Rust, designed to help developers, software teams, and organizations identify, assess, and manage security risks across source code, software dependencies, exposed secrets, web applications, and APIs.
