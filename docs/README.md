@@ -1,0 +1,23 @@
+# Documentation
+
+This directory contains the product specification, architecture, security requirements, and implementation roadmap for Rust Security Scanner (RSS).
+
+## Documents
+
+- [Product specification](PRODUCT_SPEC.md) — goals, users, scope, capabilities, and MVP boundaries.
+- [Architecture](ARCHITECTURE.md) — components, execution modes, interfaces, data flow, and technology choices.
+- [Security model](SECURITY_MODEL.md) — threat model, trust boundaries, privacy, and mandatory safeguards.
+- [Development roadmap](DEVELOPMENT_ROADMAP.md) — implementation careers, deliverables, dependencies, and acceptance gates.
+
+## Project-wide rules
+
+1. The product name is **Rust Security Scanner (RSS)**. Project documentation and product interfaces must not reference unrelated brands or organizations.
+2. Local scanning must remain useful without a cloud account.
+3. Cloud features are optional and must not silently receive source code.
+4. Web/API scanning must be authorized, bounded, and non-destructive in the MVP.
+5. A career is complete only when its acceptance criteria and verification evidence are recorded.
+6. Do not claim support for a scanner, format, integration, or security control until it is implemented and tested.
+7. Do not add dependencies without reviewing maintenance status, license, security posture, and necessity.
+8. Do not commit credentials, customer data, generated secrets, or private scan artifacts.
+
+The roadmap is sequential by default. Later careers may be reordered only when a documented dependency or customer-validation result justifies the change.
