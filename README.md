@@ -1,38 +1,44 @@
 # Rust Security Scanner (RSS)
 
-**Rust Security Scanner** is a professional security analysis platform built in Rust, designed to help developers, software teams, and organizations identify, assess, and manage security risks across source code, software dependencies, exposed secrets, web applications, and APIs.
+**Rust Security Scanner** is a security analysis platform built in Rust for developers, software teams, consultancies, and organizations. It is designed to identify and explain security risks across source code, software dependencies, exposed secrets, web applications, and APIs.
 
-The platform combines local scanning capabilities with optional centralized cloud management, providing a flexible architecture focused on performance, security, privacy, and reliability.
+The platform combines local scanning with optional centralized cloud management. Local analysis is designed to remain useful without a cloud account, while cloud features provide project coordination, shared results, and administration.
 
-## Core Capabilities
+## Core capabilities
 
 - **SAST:** Static application security testing.
-- **SCA:** Software composition analysis and dependency vulnerability detection.
-- **Secret Detection:** Identification of exposed credentials, tokens, and sensitive information.
-- **DAST:** Passive security analysis of authorized web applications and APIs.
-- **Local Scanning:** Execute security assessments without requiring cloud connectivity.
-- **Cloud Integration:** Centralized scan management, reporting, and project administration.
-- **CI/CD Integration:** Automate security checks within software development workflows.
-- **Security Reporting:** Generate actionable reports in JSON, SARIF, and HTML formats.
+- **SCA:** Dependency inventory and known-vulnerability matching.
+- **Secret detection:** Identification of exposed credentials and sensitive values, with redaction.
+- **DAST:** Passive, bounded security checks for explicitly authorized web applications and APIs.
+- **Local scanning:** Run supported analyses without requiring cloud connectivity.
+- **Cloud management:** Centralized projects, scan jobs, and findings.
+- **CI/CD integration:** Automate checks in software development workflows.
+- **Reporting:** Actionable findings in JSON, SARIF, and HTML formats.
 
-## Architecture
+## Documentation
 
-Built around a modular Rust core with independent analysis engines, a command-line interface, an API, a local agent, and optional cloud services.
+Project requirements, architecture, security controls, and implementation careers are maintained in the [docs directory](docs/README.md).
 
-## Project Mission
+Start here:
+- [Product specification](docs/PRODUCT_SPEC.md)
+- [System architecture](docs/ARCHITECTURE.md)
+- [Security model](docs/SECURITY_MODEL.md)
+- [Development roadmap and implementation careers](docs/DEVELOPMENT_ROADMAP.md)
 
-Deliver reliable, practical, and accessible security analysis tools that help developers and organizations identify vulnerabilities earlier and improve their software security posture.
-
-## Development Principles
+## Engineering principles
 
 - Security-first engineering.
 - Performance and resource efficiency.
-- Modular and maintainable architecture.
-- Privacy-conscious local-first execution.
+- Modular, maintainable architecture.
+- Local-first execution and privacy by default.
 - Reproducible analysis and evidence-based findings.
 - Automated testing and independent security verification.
-- Transparent documentation and responsible security practices.
+- Responsible, authorized, and non-destructive scanning.
 
-**Project status:** Initial development and architecture phase.
+## Project status
 
-**License:** To be determined before the first public release.
+Initial development and architecture phase. Capabilities are not considered available until implemented, tested, and documented.
+
+## License
+
+To be determined before the first public release.
