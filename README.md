@@ -12,7 +12,9 @@ The platform combines local scanning with optional centralized cloud management.
 - **DAST:** Passive, bounded security checks for explicitly authorized web applications and APIs.
 - **Local scanning:** Run supported analyses without requiring cloud connectivity.
 - **Cloud management:** Centralized projects, scan jobs, and findings.
-- **CI/CD integration:** Automate checks in software development workflows.
+- **MCP integration:** Planned MCP server for compatible AI assistants and clients to access authorized scanner tools and findings.
+- **AI-assisted analysis:** Optional provider adapters for explanations and remediation suggestions; AI does not replace deterministic detection.
+- **Platform integrations:** Planned GitHub, GitLab, CI/CD, issue-tracking, and webhook integrations using scoped permissions.
 - **Reporting:** Actionable findings in JSON, SARIF, and HTML formats.
 
 ## Documentation
@@ -23,6 +25,7 @@ Start here:
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [System architecture](docs/ARCHITECTURE.md)
 - [Security model](docs/SECURITY_MODEL.md)
+- [MCP and platform integrations](docs/MCP_AND_INTEGRATIONS.md)
 - [Development roadmap and implementation careers](docs/DEVELOPMENT_ROADMAP.md)
 
 ## Engineering principles
