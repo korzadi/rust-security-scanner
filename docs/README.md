@@ -7,6 +7,7 @@ This directory contains the product specification, architecture, security requir
 - [Product specification](PRODUCT_SPEC.md) — goals, users, scope, capabilities, and MVP boundaries.
 - [Architecture](ARCHITECTURE.md) — components, execution modes, interfaces, data flow, and technology choices.
 - [Security model](SECURITY_MODEL.md) — threat model, trust boundaries, privacy, and mandatory safeguards.
+- [MCP and platform integrations](MCP_AND_INTEGRATIONS.md) — MCP server/client boundaries, AI provider integration, platform connectors, and security controls.
 - [Development roadmap](DEVELOPMENT_ROADMAP.md) — implementation careers, deliverables, dependencies, and acceptance gates.
 
 ## Project-wide rules
