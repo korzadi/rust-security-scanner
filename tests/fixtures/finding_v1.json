@@ -1,0 +1,34 @@
+{
+  "id": "RSS-SECRET-0123456789abcdef",
+  "rule_id": "RSS-SECRET-AWS-ACCESS-KEY",
+  "category": "secret",
+  "severity": "critical",
+  "confidence": "high",
+  "title": "AWS access key ID detected",
+  "description": "A synthetic AWS access key identifier pattern was found in repository content. Deterministic pattern alone does not confirm whether the credential is active.",
+  "location": {
+    "type": "file",
+    "path": "config/example.env",
+    "start_line": 3,
+    "end_line": 3
+  },
+  "evidence": {
+    "summary": "AWS access key marker [REDACTED:aws_access_key:sha256:0123456789abcdef]",
+    "snippets": [
+      "AWS_ACCESS_KEY_ID=[REDACTED:aws_access_key:sha256:0123456789abcdef]"
+    ],
+    "attributes": {
+      "fingerprint": "sha256:0123456789abcdef",
+      "key": "AWS_ACCESS_KEY_ID"
+    }
+  },
+  "remediation": "Remove the credential from source control, revoke it with the provider, and load credentials from a secret manager or environment injection at runtime.",
+  "references": [
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html"
+  ],
+  "status": "new",
+  "first_seen": "2026-01-01T00:00:00Z",
+  "last_seen": "2026-01-01T00:00:00Z",
+  "engine_version": "0.1.0",
+  "rule_version": "1.0.0"
+}

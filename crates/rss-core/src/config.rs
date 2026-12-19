@@ -41,6 +41,8 @@ pub struct ScanConfig {
     pub max_total_bytes: u64,
     pub max_depth: usize,
     pub timeout_seconds: u64,
+    /// Maximum number of analysis engines executed concurrently.
+    pub engine_concurrency: usize,
     pub exclude_directories: Vec<String>,
     pub exclude_globs: Vec<String>,
     pub disabled_engines: Vec<String>,
@@ -54,6 +56,7 @@ impl Default for ScanConfig {
             max_total_bytes: 50_000_000,
             max_depth: 32,
             timeout_seconds: 300,
+            engine_concurrency: 2,
             exclude_directories: vec![
                 ".git".into(),
                 "target".into(),
@@ -423,6 +426,9 @@ impl ScanConfig {
         }
         if self.timeout_seconds == 0 || self.timeout_seconds > 86_400 {
             errors.push("scan.timeout_seconds must be between 1 and 86400".into());
+        }
+        if self.engine_concurrency == 0 || self.engine_concurrency > 8 {
+            errors.push("scan.engine_concurrency must be between 1 and 8".into());
         }
         for dir in &self.exclude_directories {
             if dir.trim().is_empty()
