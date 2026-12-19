@@ -74,18 +74,18 @@ Status values are `planned` until implemented and verified in the cited career.
 
 | ID | Requirement (source) | Verification | Career | Status |
 | --- | --- | --- | --- | --- |
-| REQ-FOUND-1 | Rust workspace with real crate boundaries (ARCH §3) | `cargo metadata`, workspace build | 1 | planned |
-| REQ-FOUND-2 | CLI help/version, config validation, structured errors (ROADMAP C1) | unit + CLI integration tests | 1 | planned |
-| REQ-FOUND-3 | Logging with centralized redaction (SEC §3, PRD §8) | log redaction test with synthetic secret | 1 | planned |
-| REQ-FOUND-4 | CI for fmt, clippy, tests, build (ROADMAP C1) | workflow files and locally executed commands | 1, 10 | planned |
-| REQ-CORE-1 | Versioned scan context/report/finding/rule contracts (ARCH §9) | serialization compatibility tests | 2 | planned |
-| REQ-CORE-2 | Severity and confidence are separate dimensions (PRD §7) | model/serialization tests | 2 | planned |
-| REQ-CORE-3 | Cancellation, timeouts, resource limits (ROADMAP C2) | executed cancellation/timeout tests | 2 | planned |
-| REQ-CORE-4 | Stable deterministic finding IDs and ordering | determinism tests | 2 | planned |
-| REQ-DISC-1 | Repository discovery with exclusions and supported manifest/lockfile detection (ROADMAP C3) | temp-repo integration tests | 3 | planned |
-| REQ-DISC-2 | Path traversal and symlink escape protection (SEC §3) | hostile fixture tests | 3 | planned |
-| REQ-DISC-3 | File count, size, depth, total-byte limits reported honestly (SEC §3) | limit tests + diagnostics | 3 | planned |
-| REQ-CLI-1 | JSON output and stable documented exit codes (PRD §5.6) | CLI integration tests | 3 | planned |
+| REQ-FOUND-1 | Rust workspace with real crate boundaries (ARCH §3) | `cargo metadata`, workspace build | 1 | verified |
+| REQ-FOUND-2 | CLI help/version, config validation, structured errors (ROADMAP C1) | unit + CLI integration tests | 1 | verified |
+| REQ-FOUND-3 | Logging with centralized redaction (SEC §3, PRD §8) | log redaction test with synthetic secret | 1 | verified |
+| REQ-FOUND-4 | CI for fmt, clippy, tests, build (ROADMAP C1) | workflow files and locally executed commands | 1, 10 | implemented; local fmt/clippy/test verified, remote CI pending push/release build Career 10 |
+| REQ-CORE-1 | Versioned scan context/report/finding/rule contracts (ARCH §9) | serialization compatibility tests | 2 | verified |
+| REQ-CORE-2 | Severity and confidence are separate dimensions (PRD §7) | model/serialization tests | 2 | verified |
+| REQ-CORE-3 | Cancellation, timeouts, resource limits (ROADMAP C2) | executed cancellation/timeout tests | 2 | verified |
+| REQ-CORE-4 | Stable deterministic finding IDs and ordering | determinism tests | 2 | verified |
+| REQ-DISC-1 | Repository discovery with exclusions and supported manifest/lockfile detection (ROADMAP C3) | temp-repo integration tests | 3 | verified |
+| REQ-DISC-2 | Path traversal and symlink escape protection (SEC §3) | hostile fixture tests | 3 | verified |
+| REQ-DISC-3 | File count, size, depth, total-byte limits reported honestly (SEC §3) | limit tests + diagnostics | 3 | verified |
+| REQ-CLI-1 | JSON output and stable documented exit codes (PRD §5.6) | CLI integration tests | 3 | verified |
 | REQ-SECRET-1 | Documented credential patterns + tested rules | positive/negative fixtures per rule | 4 | planned |
 | REQ-SECRET-2 | High-confidence entropy heuristic with documented thresholds (ROADMAP C4) | entropy unit tests + eval fixtures | 4 | planned |
 | REQ-SECRET-3 | Configurable exclusions with visible warnings (PRD §5.3) | exclusion tests | 4 | planned |
@@ -133,8 +133,8 @@ Status values are `planned` until implemented and verified in the cited career.
 | ID | Risk | Impact | Likelihood | Mitigation / control | Status |
 | --- | --- | --- | --- | --- | --- |
 | R-01 | Secret leakage through logs, reports, errors, API or MCP output | Critical | Medium | Central redactor; fingerprinting; never store raw values; redaction tests on every output path; body/error sanitization | open |
-| R-02 | Symlink/path traversal reads host files during repository scans | High | Medium | Canonicalize root; `symlink_metadata`; never follow links; bounded walking; hostile fixture tests | open |
-| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | open |
+| R-02 | Symlink/path traversal reads host files during repository scans | High | Medium | Canonicalize root; `symlink_metadata`; never follow links; bounded walking; hostile fixture tests | mitigated in local repository discovery (Career 3); open for remaining input paths (archives/DAST) |
+| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | mitigated in core orchestration and repository discovery (Careers 2–3); open for later engines/DAST |
 | R-04 | SSRF / DNS rebinding / redirect bypass in DAST or webhooks | Critical | Medium | Resolve+classify every address; pin resolved addresses; revalidate redirects; block IPv4/IPv6 non-global ranges including metadata; dedicated tests | open |
 | R-05 | Cross-tenant data access in cloud API/MCP | Critical | Medium | Tenant ID derived from authenticated token; org filter on every query; 404 for foreign resources; cross-tenant test matrix | open |
 | R-06 | Credential theft/replay or over-privileged MCP/agent tokens | High | Medium | Random 256-bit tokens, SHA-256 at rest, scopes, expiration, revocation, HTTPS-only remote, audit logs, no secrets in logs | open |
@@ -153,4 +153,4 @@ Status values are `planned` until implemented and verified in the cited career.
 - Open decisions explicitly recorded: **passed** (D-1…D-7).
 - Baseline commit: this report is committed as the Career 0 deliverable.
 
-Next executable task: Career 1 — Rust workspace, CLI foundation, configuration, structured errors, redacting logging, tests and CI.
+Next executable task: Career 4 — Secret detection engine, fixtures/evaluation, exclusions and redaction.
