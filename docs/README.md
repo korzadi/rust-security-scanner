@@ -12,6 +12,7 @@ This directory contains the product specification, architecture, security requir
 - [CLI command contract](CLI_CONTRACT.md) — stable commands, output schema, limits, safety policy, and exit codes.
 - [Architecture decision records](adr/) — recorded design decisions and trade-offs.
 - [Secret detection rules](SECRET_RULES.md) — rule catalogue, entropy thresholds, exclusion behavior, evaluation results and limitations.
+- [SCA engine](SCA_ENGINE.md) — supported ecosystems, OSV integration, cache/freshness, matching, remediation, license review and limitations.
 
 ## Project-wide rules
 

@@ -33,7 +33,8 @@ rss scan . --format json
 
 See `docs/CLI_CONTRACT.md` for the command, output-schema, discovery-safety and
 exit-code contract, `docs/SECRET_RULES.md` for the secret detection rules and
-limitations, and `docs/adr/` for architecture decisions.
+limitations, `docs/SCA_ENGINE.md` for dependency analysis, OSV/cache behavior
+and data-source licensing, and `docs/adr/` for architecture decisions.
 
 ## Workspace rules
 

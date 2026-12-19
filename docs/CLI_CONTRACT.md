@@ -57,9 +57,10 @@ rss discover /path/to/repository --format text --verbose --progress
 
 Runs repository discovery and then orchestrates the enabled analysis engines
 against the bounded in-memory repository snapshot. In the current release the
-applicable engine is `secrets` (Career 4); additional engines are added in
-later careers. Disabled engines are skipped via `scan.disabled_engines`; if no
-applicable engine is enabled the scan fails with exit code `2`.
+applicable engines are `secrets` (Career 4) and `sca` (Career 5); SAST/DAST
+engines are added in later careers. Disabled engines are skipped via
+`scan.disabled_engines`; if no applicable engine is enabled the scan fails with
+exit code `2`.
 
 - `PATH` defaults to `.` and must resolve to an existing directory; discovery
   uses the same symlink-safe, bounded policy and limits as `rss discover`.
@@ -78,13 +79,30 @@ applicable engine is enabled the scan fails with exit code `2`.
   invalid usage/configuration/path inputs exit `2`.
 - Text output includes scan id/status/tool/timestamps/target, finding counts,
   engine statuses, findings (severity, confidence, rule id, category, title,
-  location, summary, fingerprint, remediation), diagnostics, metadata and
-  limitations. All untrusted text fields are redacted and control characters
-  are escaped. JSON output relies on JSON string escaping and centralized
-  redaction.
-- Secret findings use rule metadata in `docs/SECRET_RULES.md`; findings are
-  sorted deterministically (severity, category, rule id, location, id) and
-  deduplicated by id.
+  location, summary, fingerprint, remediation), dependencies (ecosystem,
+  name@version, directness, advisory ids, path, license when known),
+  diagnostics, metadata and limitations. All untrusted text fields are redacted
+  and control characters are escaped. JSON output relies on JSON string
+  escaping and centralized redaction.
+- Secret findings use rule metadata in `docs/SECRET_RULES.md`; SCA findings use
+  `docs/SCA_ENGINE.md`. Findings are sorted deterministically (severity,
+  category, rule id, location, id) and deduplicated by id.
+- SCA runs with `[sca]` configuration:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `sca.offline` | `false` | When true, SCA makes no OSV network requests and uses only local cache data; missing/stale data is reported. |
+| `sca.cache_path` | OS cache dir `rss/advisories.json` | Local advisory cache path (`RSS_CACHE_DIR` / `XDG_CACHE_HOME` override base directory). |
+| `sca.fresh_hours` | `24` | Cached query freshness window (1–720 hours); older results are stale. |
+| `sca.timeout_seconds` | `20` | Per-request OSV HTTP timeout (1–120 seconds). |
+| `sca.osv_base_url` | `https://api.osv.dev` | OSV API base URL (`http`/`https`, host required, no credentials). |
+
+  SCA parsing errors (malformed manifest/lockfile) are error diagnostics and
+  yield `completed_with_errors` with exit `3`; unsupported ecosystems,
+  unresolved manifest declarations, stale/unavailable advisory data and invalid
+  entries are warnings/info that leave a `completed` scan at exit `0` while
+  remaining visible in diagnostics and metadata. SCA never executes package
+  managers/build scripts.
 
 Example:
 
@@ -240,6 +258,42 @@ defined in `crates/rss-core/src/model.rs`. Secret-engine metadata keys include
 `secrets.files_entropy_eligible`, `secrets.excluded_files`,
 `secrets.entropy_enabled`, `secrets.rule_set_version` and `limitations`.
 
+## SCA-engine diagnostic codes
+
+- `sca.unsupported_ecosystem` (warning), `sca.supported_ecosystems` (info)
+- `sca.manifest_parse_error`, `sca.lockfile_parse_error` (error)
+- `sca.manifest_invalid_entry`, `sca.lockfile_invalid_entry` (warning/error)
+- `sca.lockfile_missing`, `sca.manifest_missing`, `sca.duplicate_lockfile`,
+  `sca.lockfile_version_unknown`, `sca.lockfile_depth_limit` (warning)
+- `sca.inventory_limit_reached` (error), `sca.diagnostics_truncated` (info)
+- `sca.cache_unusable`, `sca.cache_write_failed`, `sca.cache_not_writable`
+  (warning)
+- `sca.advisory_source_unavailable` (warning)
+- `sca.offline_cache_missing`, `sca.advisory_coverage_incomplete`,
+  `sca.advisory_data_stale` (warning)
+- `sca.advisory_detail_unavailable`, `sca.advisory_details_missing`,
+  `sca.advisory_detail_limit`, `sca.advisory_detail_fetch_aborted` (warning)
+- `sca.unsupported_range_type`, `sca.unparseable_range`,
+  `sca.unparseable_version`, `sca.findings_limit` (warning)
+
+SCA report metadata keys: `sca.advisory_source`, `sca.osv_base_url`,
+`sca.offline`, `sca.fresh_hours`, `sca.cache_path`, `sca.cache_status`,
+`sca.cache_updated_at`, `sca.cache_age_seconds`, `sca.cache_queries_stored`,
+`sca.advisories_cached`, `sca.data_freshness` (`fresh`/`stale`/`incomplete`/
+`unavailable`/`not_applicable`), `sca.queries_total`, `sca.queries_cache_hits`,
+`sca.queries_from_network`, `sca.queries_failed`, `sca.queries_missing`,
+`sca.queries_stale_cached`, `sca.network_query_calls`,
+`sca.advisory_details_fetched`, `sca.advisory_details_failed`,
+`sca.advisory_details_missing`, `sca.packages_inventoried`,
+`sca.packages_resolved`, `sca.packages_queryable`,
+`sca.packages_with_license`, `sca.packages_without_advisory_data`,
+`sca.packages_unresolved`, `sca.packages_non_registry`,
+`sca.packages_local_skipped`, `sca.manifests_parsed`, `sca.lockfiles_parsed`,
+`sca.unsupported_files`, `sca.inventory_truncated`, `sca.advisories_evaluated`,
+`sca.advisories_matched`, `sca.advisories_withdrawn`, `sca.findings`,
+`sca.rule_set_version` and `limitations` (also copied into
+`report.limitations`).
+
 ## Limitations and non-guarantees
 
 - A successful `rss discover` only inventories metadata under configured limits.
@@ -250,6 +304,12 @@ defined in `crates/rss-core/src/model.rs`. Secret-engine metadata keys include
 - The current traversal verifies canonical paths before opening files and skips
   symlinks, but does not use openat-style capability handles; a concurrent local
   filesystem race remains a hardening topic for Career 10.
+- SCA coverage is limited to Cargo (crates.io) and npm manifests/lockfiles and
+  OSV advisory data at scan time; unsupported ecosystems, unresolved lockfiles,
+  stale/unavailable advisory data and non-evaluated range types are reported
+  explicitly rather than treated as clean. See `docs/SCA_ENGINE.md`.
+- Automated dependency license classification/legal advice is not performed;
+  license values from npm lockfiles are inventory metadata only.
 
 ## Text output summary
 

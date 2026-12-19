@@ -15,6 +15,7 @@ use rss_core::model::{Location, ScanReport, ScanStatus};
 use rss_core::orchestrator::ScanOrchestrator;
 use rss_core::redact::Redactor;
 use rss_core::CancellationToken;
+use rss_sca::ScaEngine;
 use rss_secrets::SecretsEngine;
 use std::sync::Arc;
 
@@ -243,7 +244,8 @@ fn scan(args: ScanArgs) -> Result<u8> {
         eprintln!("running analysis engines ...");
     }
 
-    let engines: Vec<Arc<dyn Engine>> = vec![Arc::new(SecretsEngine::new())];
+    let engines: Vec<Arc<dyn Engine>> =
+        vec![Arc::new(SecretsEngine::new()), Arc::new(ScaEngine::new())];
     let orchestrator = ScanOrchestrator::new(engines);
     let request = ScanRequest::repository(args.path.display().to_string());
     let cancellation = CancellationToken::new();
@@ -345,6 +347,36 @@ fn print_scan_text(report: &ScanReport) {
                 println!("    fingerprint: {}", safe_text(fingerprint));
             }
             println!("    remediation: {}", safe_text(&finding.remediation));
+        }
+    }
+    if !report.dependencies.is_empty() {
+        println!("dependencies:");
+        for dependency in &report.dependencies {
+            let advisories = if dependency.advisory_ids.is_empty() {
+                "none".to_string()
+            } else {
+                dependency.advisory_ids.join(", ")
+            };
+            let path = dependency
+                .manifest_path
+                .as_deref()
+                .map(|value| format!(", path={}", safe_text(value)))
+                .unwrap_or_default();
+            let license = dependency
+                .license
+                .as_deref()
+                .map(|value| format!(", license={}", safe_text(value)))
+                .unwrap_or_default();
+            println!(
+                "  - {} {}@{} (direct={}, advisories={}{}{})",
+                safe_text(&dependency.ecosystem),
+                safe_text(&dependency.name),
+                safe_text(&dependency.version),
+                dependency.direct,
+                safe_text(&advisories),
+                path,
+                license
+            );
         }
     }
     if !report.diagnostics.is_empty() {
