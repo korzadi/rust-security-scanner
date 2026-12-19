@@ -86,11 +86,12 @@ Status values are `planned` until implemented and verified in the cited career.
 | REQ-DISC-2 | Path traversal and symlink escape protection (SEC §3) | hostile fixture tests | 3 | verified |
 | REQ-DISC-3 | File count, size, depth, total-byte limits reported honestly (SEC §3) | limit tests + diagnostics | 3 | verified |
 | REQ-CLI-1 | JSON output and stable documented exit codes (PRD §5.6) | CLI integration tests | 3 | verified |
-| REQ-SECRET-1 | Documented credential patterns + tested rules | positive/negative fixtures per rule | 4 | planned |
-| REQ-SECRET-2 | High-confidence entropy heuristic with documented thresholds (ROADMAP C4) | entropy unit tests + eval fixtures | 4 | planned |
-| REQ-SECRET-3 | Configurable exclusions with visible warnings (PRD §5.3) | exclusion tests | 4 | planned |
-| REQ-SECRET-4 | Central redaction before output/persistence; no raw secret exposure (SEC §3) | terminal/log/report/API/MCP redaction tests | 4–9 | planned |
-| REQ-SECRET-5 | Secret fingerprinting without raw value | fingerprint test + report inspection | 4 | planned |
+| REQ-CLI-2 | `rss scan` orchestrates engines with redacted JSON/text reports and stable exit codes | CLI integration + installed-binary checks | 4 | verified |
+| REQ-SECRET-1 | Documented credential patterns + tested rules | positive/negative fixtures per rule | 4 | verified (12 rules, isolated positive/negative tests + corpus) |
+| REQ-SECRET-2 | High-confidence entropy heuristic with documented thresholds (ROADMAP C4) | entropy unit tests + eval fixtures | 4 | verified (optional heuristic documented; threshold/min-length/bounds tests) |
+| REQ-SECRET-3 | Configurable exclusions with visible warnings (PRD §5.3) | exclusion tests | 4 | verified (rule exclusions, path globs, redacted warnings) |
+| REQ-SECRET-4 | Central redaction before output/persistence; no raw secret exposure (SEC §3) | terminal/log/report/API/MCP redaction tests | 4–9 | in progress (local verified C4; output paths pending C8–9) |
+| REQ-SECRET-5 | Secret fingerprinting without raw value | fingerprint test + report inspection | 4 | verified |
 | REQ-SCA-1 | Discover and parse Cargo and npm manifests/lockfiles; direct/transitive inventory (ROADMAP C5) | fixture lockfile tests | 5 | planned |
 | REQ-SCA-2 | Real vulnerability data source (OSV) with offline cache and freshness metadata (PRD §5.2) | mock-source tests + cache metadata tests | 5 | planned |
 | REQ-SCA-3 | Advisory version-range evaluation with vulnerable/non-vulnerable tests | range evaluator unit tests | 5 | planned |
@@ -132,14 +133,14 @@ Status values are `planned` until implemented and verified in the cited career.
 
 | ID | Risk | Impact | Likelihood | Mitigation / control | Status |
 | --- | --- | --- | --- | --- | --- |
-| R-01 | Secret leakage through logs, reports, errors, API or MCP output | Critical | Medium | Central redactor; fingerprinting; never store raw values; redaction tests on every output path; body/error sanitization | open |
+| R-01 | Secret leakage through logs, reports, errors, API or MCP output | Critical | Medium | Central redactor; fingerprinting; never store raw values; redaction tests on every output path; body/error sanitization | mitigated for local CLI/report output (Career 4); cloud/API/MCP outputs pending Career 9 |
 | R-02 | Symlink/path traversal reads host files during repository scans | High | Medium | Canonicalize root; `symlink_metadata`; never follow links; bounded walking; hostile fixture tests | mitigated in local repository discovery (Career 3); open for remaining input paths (archives/DAST) |
-| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | mitigated in core orchestration and repository discovery (Careers 2–3); open for later engines/DAST |
+| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | mitigated in core orchestration, discovery and secret engine (Careers 2–4); open for later engines/DAST |
 | R-04 | SSRF / DNS rebinding / redirect bypass in DAST or webhooks | Critical | Medium | Resolve+classify every address; pin resolved addresses; revalidate redirects; block IPv4/IPv6 non-global ranges including metadata; dedicated tests | open |
 | R-05 | Cross-tenant data access in cloud API/MCP | Critical | Medium | Tenant ID derived from authenticated token; org filter on every query; 404 for foreign resources; cross-tenant test matrix | open |
 | R-06 | Credential theft/replay or over-privileged MCP/agent tokens | High | Medium | Random 256-bit tokens, SHA-256 at rest, scopes, expiration, revocation, HTTPS-only remote, audit logs, no secrets in logs | open |
 | R-07 | Prompt injection from repo content/findings/external MCP/model output | High | Medium | Treat all content as untrusted data; deterministic rules; strict JSON schemas; no instruction execution; output redaction and limits; model/external integrations opt-in | open |
-| R-08 | False negatives/positives misrepresented as full coverage | High | High | Documented rule/ecosystem/language boundaries; diagnostics for unsupported/stale data; fixtures/eval; explicit non-guarantee statement | open |
+| R-08 | False negatives/positives misrepresented as full coverage | High | High | Documented rule/ecosystem/language boundaries; diagnostics for unsupported/stale data; fixtures/eval; explicit non-guarantee statement | secret rule limitations and synthetic eval documented (Career 4); SCA/SAST/DAST coverage limits pending Careers 5–7 |
 | R-09 | Vulnerable or incompatible dependencies/licenses | High | Medium | Pin lockfile; dependency/license audit script; review transitive crates and advisories; document open license decision | open |
 | R-10 | Malicious report content causes XSS in HTML | High | Medium | Escape every dynamic field; CSP meta; no untrusted HTML injection; malicious fixture tests | open |
 | R-11 | Build memory pressure in constrained environment | Medium | Medium | Limit build jobs; avoid unnecessary heavy dependencies; release builds verified | open |
@@ -153,4 +154,4 @@ Status values are `planned` until implemented and verified in the cited career.
 - Open decisions explicitly recorded: **passed** (D-1…D-7).
 - Baseline commit: this report is committed as the Career 0 deliverable.
 
-Next executable task: Career 4 — Secret detection engine, fixtures/evaluation, exclusions and redaction.
+Next executable task: Career 5 — SCA for Cargo/npm, OSV advisory cache/freshness, matching/remediation tests and data-source documentation.

@@ -5,9 +5,9 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 
 | Field | Value |
 | --- | --- |
-| Current career | 3 — CLI and repository discovery (completed); preparing Career 4 |
+| Current career | 4 — Secret detection engine (completed); preparing Career 5 |
 | Branch | `main` |
-| Product completion verified | ~30% (foundation, core orchestration, local discovery CLI; no detection engine yet) |
+| Product completion verified | ~36% (foundation, core orchestration, local discovery, secret detection CLI; SCA/SAST/DAST/reporting/cloud/release pending) |
 | Blockers | External commercial validation (Gates A–C) and release signing keys are outside this environment; no technical blocker |
 
 ## Career status
@@ -18,7 +18,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 1 Engineering foundation | Completed (gate passed) | `docs/careers/CAREER_1_FOUNDATION.md`, commit `ad5fbd3`, 33 tests passed, clippy clean |
 | 2 Core scanning engine | Completed (gate passed) | `docs/careers/CAREER_2_CORE.md`, commit `098314f`, 69 tests passed, clippy clean |
 | 3 CLI and repository discovery | Completed (gate passed) | `docs/careers/CAREER_3_CLI_DISCOVERY.md`, commit `f28b338`, 87 tests passed, fmt/clippy clean, development install verified |
-| 4 Secret detection | In progress | — |
+| 4 Secret detection | Completed (gate passed) | `docs/careers/CAREER_4_SECRETS.md`, commit `f7801ea`, 110 tests passed, fmt/clippy clean, positive/negative corpus evaluation (12/12 recall, 0 FP), installed `rss scan` verified |
 | 5 SCA | Not started | — |
 | 6 SAST | Not started | — |
 | 7 Passive DAST | Not started | — |
@@ -33,6 +33,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 1 | `cargo fmt --all`; clippy; `cargo test --workspace --all-targets` | pass: 33 tests |
 | 2 | `cargo fmt --all`; clippy `-D warnings`; `cargo test --workspace --all-targets` | pass: 69 tests (59 core unit + 3 schema compat + 7 CLI) |
 | 3 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug` | pass: 87 tests (71 core unit + 3 schema compat + 7 CLI basics + 6 CLI discover); install verified (`rss 0.1.0`) |
+| 4 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug`; installed `rss scan` JSON/progress end-to-end | pass: 110 tests (71 core unit + 3 schema compat + 13 secrets unit + 4 secrets eval + 7 CLI basics + 6 CLI discover + 6 CLI scan); positive eval 12/12 recall, negative eval 0 FP; installed scan exit 0, 12 findings, no secret leaks |
 
 ## Security checks
 
@@ -40,14 +41,16 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 - Redacting logging writer tests (Career 1).
 - Target URL/authorization validation, cancellation/timeout, concurrency cap, and report/diagnostic redaction tests (Career 2).
 - Discovery symlink/path-escape tests, permission-bit validation, entry/depth/size/count/total-byte limits, forbidden path-traversal config tests, output redaction and terminal control-character escaping tests (Career 3).
+- Secret detection per-rule positive/negative isolation tests, entropy bounds/manifest skip tests, fingerprint-only evidence checks, fixture serialization and CLI stdout/stderr/progress redaction checks, unknown-exclusion diagnostic redaction, hostile filename terminal escaping, cancellation checkpoint test (Career 4).
 
 ## Known defects / limitations
 
-- No detection engines yet: repository discovery inventories metadata only and does not claim security findings.
-- Search command/scanner (Career 4+) and report formats/policy/cloud/MCP/integrations are not implemented yet.
+- Secret rules are shape-based and cannot validate credential liveness; small synthetic evaluation shows 12/12 recall and 0 FP on benign fixtures only, not a real-world benchmark. Full limitations in `docs/SECRET_RULES.md`.
+- SCA/SAST/DAST engines, policy-based exit code `1`, SARIF/HTML reporting, filtering, cloud/MCP/AI/integrations/web UI are not implemented yet.
+- Central redaction is verified for local CLI/report output; cloud API/MCP/persistence output paths remain to be implemented and tested in Careers 8–9.
 - Capability-handle traversal to fully close concurrent filesystem race windows is deferred to Career 10 hardening (documented in ADR-0002).
 - `README.md` still describes initial development status; updated at release hardening.
 
 ## Next executable task
 
-Career 4: implement documented deterministic secret detection rules with positive/negative fixtures, optional entropy heuristic with thresholds, exclusion configuration/warnings, fingerprint-only evidence and centralized redaction before any output; run tests/clippy and commit.
+Career 5: implement SCA for Cargo and npm with safe manifest/lockfile parsing, dependency inventory, documented OSV advisory data source with offline cache and freshness metadata, version-range matching tests (vulnerable and non-vulnerable fixtures), explicit unsupported/stale/unavailable diagnostics, remediation guidance and data-source/license review.
