@@ -12,6 +12,7 @@ fn help_and_version_are_useful() {
     let stdout = String::from_utf8_lossy(&help.stdout);
     assert!(stdout.contains("Rust Security Scanner"));
     assert!(stdout.contains("config"));
+    assert!(stdout.contains("discover"));
     assert!(stdout.contains("does not prove an application is secure"));
 
     let version = Command::new(rss_bin()).arg("--version").output().unwrap();

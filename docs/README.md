@@ -9,6 +9,8 @@ This directory contains the product specification, architecture, security requir
 - [Security model](SECURITY_MODEL.md) — threat model, trust boundaries, privacy, and mandatory safeguards.
 - [MCP and platform integrations](MCP_AND_INTEGRATIONS.md) — MCP server/client boundaries, AI provider integration, platform connectors, and security controls.
 - [Development roadmap](DEVELOPMENT_ROADMAP.md) — implementation careers, deliverables, dependencies, and acceptance gates.
+- [CLI command contract](CLI_CONTRACT.md) — stable commands, output schema, limits, safety policy, and exit codes.
+- [Architecture decision records](adr/) — recorded design decisions and trade-offs.
 
 ## Project-wide rules
 

@@ -23,6 +23,16 @@ cargo build --workspace --release
 
 On memory-constrained machines set `CARGO_BUILD_JOBS=2`.
 
+Development install of the CLI:
+
+```bash
+CARGO_BUILD_JOBS=2 cargo install --path crates/rss-cli --locked
+rss discover . --format json
+```
+
+See `docs/CLI_CONTRACT.md` for the command, output-schema, discovery-safety and
+exit-code contract, and `docs/adr/` for architecture decisions.
+
 ## Workspace rules
 
 - Crates are added only when their career begins; no empty placeholder crates.

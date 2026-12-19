@@ -4,6 +4,7 @@ pub mod cancel;
 pub mod clock;
 pub mod config;
 pub mod context;
+pub mod discovery;
 pub mod engine;
 pub mod error;
 pub mod exit_codes;
@@ -18,6 +19,10 @@ pub mod version;
 pub use cancel::CancellationToken;
 pub use config::Config;
 pub use context::{ScanContext, ScanLimits, ScanRequest, ScanTarget};
+pub use discovery::{
+    discover_repository, discover_repository_with_cancellation, DiscoveredFile, DiscoveryReport,
+    DiscoverySummary, UnsupportedFile,
+};
 pub use engine::{Engine, EngineOutput, ScanInput};
 pub use error::{ErrorCategory, Result, RssError};
 pub use model::{
@@ -27,4 +32,6 @@ pub use model::{
 };
 pub use orchestrator::ScanOrchestrator;
 pub use redact::Redactor;
-pub use repository::{RepositorySnapshot, SourceFile};
+pub use repository::{
+    DiscoveredFileKind, RepositorySnapshot, SkipReason, SkippedEntry, SkippedEntryKind, SourceFile,
+};
