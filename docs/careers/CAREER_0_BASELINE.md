@@ -92,11 +92,11 @@ Status values are `planned` until implemented and verified in the cited career.
 | REQ-SECRET-3 | Configurable exclusions with visible warnings (PRD §5.3) | exclusion tests | 4 | verified (rule exclusions, path globs, redacted warnings) |
 | REQ-SECRET-4 | Central redaction before output/persistence; no raw secret exposure (SEC §3) | terminal/log/report/API/MCP redaction tests | 4–9 | in progress (local verified C4; output paths pending C8–9) |
 | REQ-SECRET-5 | Secret fingerprinting without raw value | fingerprint test + report inspection | 4 | verified |
-| REQ-SCA-1 | Discover and parse Cargo and npm manifests/lockfiles; direct/transitive inventory (ROADMAP C5) | fixture lockfile tests | 5 | planned |
-| REQ-SCA-2 | Real vulnerability data source (OSV) with offline cache and freshness metadata (PRD §5.2) | mock-source tests + cache metadata tests | 5 | planned |
-| REQ-SCA-3 | Advisory version-range evaluation with vulnerable/non-vulnerable tests | range evaluator unit tests | 5 | planned |
-| REQ-SCA-4 | Unsupported ecosystems and unavailable/stale data reported, never silently clean | diagnostics tests | 5 | planned |
-| REQ-SCA-5 | Remediation and license metadata where supported (PRD §5.2) | fixtures + report assertions | 5 | planned |
+| REQ-SCA-1 | Discover and parse Cargo and npm manifests/lockfiles; direct/transitive inventory (ROADMAP C5) | fixture lockfile tests | 5 | verified (Cargo/npm manifests+lockfiles, direct/transitive, non-registry/local handling, limits, malformed errors) |
+| REQ-SCA-2 | Real vulnerability data source (OSV) with offline cache and freshness metadata (PRD §5.2) | mock-source tests + cache metadata tests | 5 | verified (OSV querybatch/detail mock tests, bounded client, atomic URL-bound cache, fresh/stale/offline/incomplete metadata) |
+| REQ-SCA-3 | Advisory version-range evaluation with vulnerable/non-vulnerable tests | range evaluator unit tests | 5 | verified (strict SemVer/OSV SEMVER ranges + explicit version lists; vulnerable, fixed, unrelated, withdrawn fixtures) |
+| REQ-SCA-4 | Unsupported ecosystems and unavailable/stale data reported, never silently clean | diagnostics tests | 5 | verified (unsupported ecosystem/missing lockfile/malformed/file/cache/source/stale/range diagnostics) |
+| REQ-SCA-5 | Remediation and license metadata where supported (PRD §5.2) | fixtures + report assertions | 5 | verified (fixed-version/no-fix remediation, agent/source/range evidence, npm license metadata only; no legal classification) |
 | REQ-SAST-1 | Documented SAST rule catalogue with metadata/severity/confidence/remediation (PRD §5.1) | rule catalogue tests | 6 | planned |
 | REQ-SAST-2 | Positive and negative fixture per shipped rule | per-rule fixture tests | 6 | planned |
 | REQ-SAST-3 | Source file/line evidence and independent evaluation suite | integration/eval report | 6 | planned |
@@ -135,13 +135,13 @@ Status values are `planned` until implemented and verified in the cited career.
 | --- | --- | --- | --- | --- | --- |
 | R-01 | Secret leakage through logs, reports, errors, API or MCP output | Critical | Medium | Central redactor; fingerprinting; never store raw values; redaction tests on every output path; body/error sanitization | mitigated for local CLI/report output (Career 4); cloud/API/MCP outputs pending Career 9 |
 | R-02 | Symlink/path traversal reads host files during repository scans | High | Medium | Canonicalize root; `symlink_metadata`; never follow links; bounded walking; hostile fixture tests | mitigated in local repository discovery (Career 3); open for remaining input paths (archives/DAST) |
-| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | mitigated in core orchestration, discovery and secret engine (Careers 2–4); open for later engines/DAST |
+| R-03 | Resource exhaustion (huge files, many files, deep dirs, slow targets) | High | Medium | Explicit limits, timeouts, cancellation token, bounded concurrency, streaming read limits | mitigated in core orchestration, discovery, secret engine and SCA inventory/cache/HTTP bounds (Careers 2–5); open for later engines/DAST |
 | R-04 | SSRF / DNS rebinding / redirect bypass in DAST or webhooks | Critical | Medium | Resolve+classify every address; pin resolved addresses; revalidate redirects; block IPv4/IPv6 non-global ranges including metadata; dedicated tests | open |
 | R-05 | Cross-tenant data access in cloud API/MCP | Critical | Medium | Tenant ID derived from authenticated token; org filter on every query; 404 for foreign resources; cross-tenant test matrix | open |
 | R-06 | Credential theft/replay or over-privileged MCP/agent tokens | High | Medium | Random 256-bit tokens, SHA-256 at rest, scopes, expiration, revocation, HTTPS-only remote, audit logs, no secrets in logs | open |
-| R-07 | Prompt injection from repo content/findings/external MCP/model output | High | Medium | Treat all content as untrusted data; deterministic rules; strict JSON schemas; no instruction execution; output redaction and limits; model/external integrations opt-in | open |
-| R-08 | False negatives/positives misrepresented as full coverage | High | High | Documented rule/ecosystem/language boundaries; diagnostics for unsupported/stale data; fixtures/eval; explicit non-guarantee statement | secret rule limitations and synthetic eval documented (Career 4); SCA/SAST/DAST coverage limits pending Careers 5–7 |
-| R-09 | Vulnerable or incompatible dependencies/licenses | High | Medium | Pin lockfile; dependency/license audit script; review transitive crates and advisories; document open license decision | open |
+| R-07 | Prompt injection from repo content/findings/external MCP/model output | High | Medium | Treat all content as untrusted data; deterministic rules; strict JSON schemas; no instruction execution; output redaction and limits; model/external integrations opt-in | partially mitigated: secret findings fingerprint-only and advisory text sanitized/treated as data (Careers 4–5); full MCP/model/integration controls pending Careers 9–10 |
+| R-08 | False negatives/positives misrepresented as full coverage | High | High | Documented rule/ecosystem/language boundaries; diagnostics for unsupported/stale data; fixtures/eval; explicit non-guarantee statement | secret rules + SCA coverage limits and synthetic fixtures documented (Careers 4–5); SAST/DAST coverage limits pending Careers 6–7 |
+| R-09 | Vulnerable or incompatible dependencies/licenses | High | Medium | Pin lockfile; dependency/license audit script; review transitive crates and advisories; document open license decision | partially mitigated: new SCA dependency (`reqwest`/transitive licenses) and OSV/RustSec/GitHub data-source licensing reviewed (Career 5); full workspace license/advisory audit and project license decision pending Career 10 |
 | R-10 | Malicious report content causes XSS in HTML | High | Medium | Escape every dynamic field; CSP meta; no untrusted HTML injection; malicious fixture tests | open |
 | R-11 | Build memory pressure in constrained environment | Medium | Medium | Limit build jobs; avoid unnecessary heavy dependencies; release builds verified | open |
 | R-12 | External commercial validation (prospects/pilots/payment) cannot be executed autonomously | Medium | High | Deliver pilot-ready technical package and onboarding; record Gates A–C as external blockers, not claimed complete | open/blocked externally |
@@ -154,4 +154,4 @@ Status values are `planned` until implemented and verified in the cited career.
 - Open decisions explicitly recorded: **passed** (D-1…D-7).
 - Baseline commit: this report is committed as the Career 0 deliverable.
 
-Next executable task: Career 5 — SCA for Cargo/npm, OSV advisory cache/freshness, matching/remediation tests and data-source documentation.
+Next executable task: Career 6 — initial SAST rules for Rust/JS-TS/Python with fixture-backed positive/negative tests and documented coverage limits.

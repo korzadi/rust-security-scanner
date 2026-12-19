@@ -5,9 +5,9 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 
 | Field | Value |
 | --- | --- |
-| Current career | 4 — Secret detection engine (completed); preparing Career 5 |
+| Current career | 5 — Dependency analysis (SCA) (completed); preparing Career 6 |
 | Branch | `main` |
-| Product completion verified | ~36% (foundation, core orchestration, local discovery, secret detection CLI; SCA/SAST/DAST/reporting/cloud/release pending) |
+| Product completion verified | ~43% (foundation, core orchestration, local discovery, secret detection, SCA Cargo/npm inventory + OSV matching CLI; SAST/DAST/reporting/cloud/release pending) |
 | Blockers | External commercial validation (Gates A–C) and release signing keys are outside this environment; no technical blocker |
 
 ## Career status
@@ -19,7 +19,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 2 Core scanning engine | Completed (gate passed) | `docs/careers/CAREER_2_CORE.md`, commit `098314f`, 69 tests passed, clippy clean |
 | 3 CLI and repository discovery | Completed (gate passed) | `docs/careers/CAREER_3_CLI_DISCOVERY.md`, commit `f28b338`, 87 tests passed, fmt/clippy clean, development install verified |
 | 4 Secret detection | Completed (gate passed) | `docs/careers/CAREER_4_SECRETS.md`, commit `f7801ea`, 110 tests passed, fmt/clippy clean, positive/negative corpus evaluation (12/12 recall, 0 FP), installed `rss scan` verified |
-| 5 SCA | Not started | — |
+| 5 SCA | Completed (gate passed) | `docs/careers/CAREER_5_SCA.md`, commit `7ef27cb`, 151 tests passed, fmt/clippy clean, installed `rss scan` verified with offline OSV cache fixture |
 | 6 SAST | Not started | — |
 | 7 Passive DAST | Not started | — |
 | 8 Reporting and CI/CD | Not started | — |
@@ -34,6 +34,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 2 | `cargo fmt --all`; clippy `-D warnings`; `cargo test --workspace --all-targets` | pass: 69 tests (59 core unit + 3 schema compat + 7 CLI) |
 | 3 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug` | pass: 87 tests (71 core unit + 3 schema compat + 7 CLI basics + 6 CLI discover); install verified (`rss 0.1.0`) |
 | 4 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug`; installed `rss scan` JSON/progress end-to-end | pass: 110 tests (71 core unit + 3 schema compat + 13 secrets unit + 4 secrets eval + 7 CLI basics + 6 CLI discover + 6 CLI scan); positive eval 12/12 recall, negative eval 0 FP; installed scan exit 0, 12 findings, no secret leaks |
+| 5 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug`; installed offline `rss scan` JSON/text against cached synthetic OSV fixture | pass: 151 tests (71 core unit + 3 schema compat + 31 SCA unit + 7 SCA engine fixtures + 13 secrets unit + 4 secrets eval + 7 CLI basics + 6 CLI discover + 3 CLI SCA + 6 CLI scan); installed scan exit 0, finding `RSS-SCA-002`/`GHSA-demo-1`, dependency advisory ids and freshness/source metadata visible, no raw synthetic secret leakage |
 
 ## Security checks
 
@@ -42,15 +43,18 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 - Target URL/authorization validation, cancellation/timeout, concurrency cap, and report/diagnostic redaction tests (Career 2).
 - Discovery symlink/path-escape tests, permission-bit validation, entry/depth/size/count/total-byte limits, forbidden path-traversal config tests, output redaction and terminal control-character escaping tests (Career 3).
 - Secret detection per-rule positive/negative isolation tests, entropy bounds/manifest skip tests, fingerprint-only evidence checks, fixture serialization and CLI stdout/stderr/progress redaction checks, unknown-exclusion diagnostic redaction, hostile filename terminal escaping, cancellation checkpoint test (Career 4).
+- SCA safe TOML/JSON parsing with no command execution, hostile name/version validation, inventory/diagnostic/depth/finding/detail limits, URL-bound atomic 64 MiB bounded cache load/save statuses, rustls OSV client with redirects disabled/timeouts/8 MiB response cap/query chunking/pagination/ID validation, advisory reference/HTML control-character sanitization and central redaction, prompt-injection/terminal-escape adversarial mock advisory test, cancellation during network request, unsupported ecosystem/missing lockfile/malformed file diagnostics, data-source/advisory license provenance and added-dependency license review (Career 5).
 
 ## Known defects / limitations
 
 - Secret rules are shape-based and cannot validate credential liveness; small synthetic evaluation shows 12/12 recall and 0 FP on benign fixtures only, not a real-world benchmark. Full limitations in `docs/SECRET_RULES.md`.
-- SCA/SAST/DAST engines, policy-based exit code `1`, SARIF/HTML reporting, filtering, cloud/MCP/AI/integrations/web UI are not implemented yet.
+- SCA supports only Cargo (crates.io) and npm manifests/lockfiles, explicit version lists and OSV `SEMVER` ranges; stale/unavailable/unsupported data and range types are diagnosed rather than treated as clean. License metadata comes only from npm lockfile fields (not legal classification); synthetic fixtures are not a real-world benchmark. Full limitations in `docs/SCA_ENGINE.md`.
+- SAST/DAST engines, policy-based exit code `1`, SARIF/HTML reporting, filtering, cloud/MCP/AI/integrations/web UI are not implemented yet.
 - Central redaction is verified for local CLI/report output; cloud API/MCP/persistence output paths remain to be implemented and tested in Careers 8–9.
+- OSV requests send package ecosystem/name/version of resolved dependencies unless `sca.offline = true`; source code is not uploaded.
 - Capability-handle traversal to fully close concurrent filesystem race windows is deferred to Career 10 hardening (documented in ADR-0002).
 - `README.md` still describes initial development status; updated at release hardening.
 
 ## Next executable task
 
-Career 5: implement SCA for Cargo and npm with safe manifest/lockfile parsing, dependency inventory, documented OSV advisory data source with offline cache and freshness metadata, version-range matching tests (vulnerable and non-vulnerable fixtures), explicit unsupported/stale/unavailable diagnostics, remediation guidance and data-source/license review.
+Career 6: implement initial SAST rules (Rust, JavaScript/TypeScript, Python scope per baseline decision D-3) with documented rule metadata, bounded/safe parsing, file/line evidence, positive and negative fixtures for every shipped rule, coverage-gap documentation and an evaluation report.
