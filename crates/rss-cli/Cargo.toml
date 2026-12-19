@@ -17,6 +17,7 @@ workspace = true
 rss-core = { path = "../rss-core" }
 rss-secrets = { path = "../rss-secrets" }
 rss-sca = { path = "../rss-sca" }
+rss-sast = { path = "../rss-sast" }
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

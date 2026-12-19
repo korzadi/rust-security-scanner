@@ -1,0 +1,21 @@
+[package]
+name = "rss-sast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Deterministic static application security testing engine for Rust Security Scanner"
+
+[lints]
+workspace = true
+
+[dependencies]
+rss-core = { path = "../rss-core" }
+async-trait.workspace = true
+regex.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

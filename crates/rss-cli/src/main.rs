@@ -15,6 +15,7 @@ use rss_core::model::{Location, ScanReport, ScanStatus};
 use rss_core::orchestrator::ScanOrchestrator;
 use rss_core::redact::Redactor;
 use rss_core::CancellationToken;
+use rss_sast::SastEngine;
 use rss_sca::ScaEngine;
 use rss_secrets::SecretsEngine;
 use std::sync::Arc;
@@ -244,8 +245,11 @@ fn scan(args: ScanArgs) -> Result<u8> {
         eprintln!("running analysis engines ...");
     }
 
-    let engines: Vec<Arc<dyn Engine>> =
-        vec![Arc::new(SecretsEngine::new()), Arc::new(ScaEngine::new())];
+    let engines: Vec<Arc<dyn Engine>> = vec![
+        Arc::new(SecretsEngine::new()),
+        Arc::new(ScaEngine::new()),
+        Arc::new(SastEngine::new()),
+    ];
     let orchestrator = ScanOrchestrator::new(engines);
     let request = ScanRequest::repository(args.path.display().to_string());
     let cancellation = CancellationToken::new();

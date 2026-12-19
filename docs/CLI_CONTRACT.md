@@ -57,10 +57,10 @@ rss discover /path/to/repository --format text --verbose --progress
 
 Runs repository discovery and then orchestrates the enabled analysis engines
 against the bounded in-memory repository snapshot. In the current release the
-applicable engines are `secrets` (Career 4) and `sca` (Career 5); SAST/DAST
-engines are added in later careers. Disabled engines are skipped via
-`scan.disabled_engines`; if no applicable engine is enabled the scan fails with
-exit code `2`.
+applicable engines are `secrets` (Career 4), `sca` (Career 5) and `sast`
+(Career 6); DAST engines are added in later careers. Disabled engines are
+skipped via `scan.disabled_engines`; if no applicable engine is enabled the
+scan fails with exit code `2`.
 
 - `PATH` defaults to `.` and must resolve to an existing directory; discovery
   uses the same symlink-safe, bounded policy and limits as `rss discover`.
@@ -85,8 +85,9 @@ exit code `2`.
   and control characters are escaped. JSON output relies on JSON string
   escaping and centralized redaction.
 - Secret findings use rule metadata in `docs/SECRET_RULES.md`; SCA findings use
-  `docs/SCA_ENGINE.md`. Findings are sorted deterministically (severity,
-  category, rule id, location, id) and deduplicated by id.
+  `docs/SCA_ENGINE.md`; SAST findings use `docs/SAST_RULES.md`. Findings are
+  sorted deterministically (severity, category, rule id, location, id) and
+  deduplicated by id.
 - SCA runs with `[sca]` configuration:
 
 | Setting | Default | Meaning |
@@ -294,6 +295,27 @@ SCA report metadata keys: `sca.advisory_source`, `sca.osv_base_url`,
 `sca.rule_set_version` and `limitations` (also copied into
 `report.limitations`).
 
+## SAST-engine diagnostic codes
+
+- `sast.unsupported_source_files` (warning) — recognized source files use
+  languages without implemented SAST rules; they were not analyzed and are
+  counted in `sast.unsupported_source_files_skipped`.
+- `sast.findings_limit` (warning) — SAST findings were capped at the engine
+  maximum (10,000); additional matches were not reported and
+  `sast.findings_truncated` is `true`.
+
+The SAST engine has no `[sast]` configuration fields in this release; engines
+are enabled/disabled only through `scan.disabled_engines`. SAST rules run on
+Rust, JavaScript/TypeScript and Python source files from the snapshot with
+language-aware comment/string masking; findings carry file, line, column and
+redacted snippet evidence plus `language`, `cwe`, `detection` and
+`rule_version` attributes. SAST report metadata keys: `sast.rules_evaluated`,
+`sast.files_scanned`, `sast.files_rust`, `sast.files_javascript`,
+`sast.files_typescript`, `sast.files_python`,
+`sast.unsupported_source_files_skipped`, `sast.findings`,
+`sast.findings_truncated`, `sast.rule_set_version` and `limitations` (also
+copied into `report.limitations`).
+
 ## Limitations and non-guarantees
 
 - A successful `rss discover` only inventories metadata under configured limits.
@@ -308,6 +330,13 @@ SCA report metadata keys: `sca.advisory_source`, `sca.osv_base_url`,
   OSV advisory data at scan time; unsupported ecosystems, unresolved lockfiles,
   stale/unavailable advisory data and non-evaluated range types are reported
   explicitly rather than treated as clean. See `docs/SCA_ENGINE.md`.
+- SAST coverage is limited to the documented Rust, JavaScript/TypeScript and
+  Python rules; the checks are deterministic line-oriented regular expressions
+  with lightweight comment/string masking and perform no parsing, AST analysis,
+  type inference or data-flow tracking, so obfuscated, split, aliased or
+  multi-line constructs can be missed and benign use of flagged APIs can
+  produce false positives. A clean scan does not prove an application is free
+  of vulnerabilities. See `docs/SAST_RULES.md`.
 - Automated dependency license classification/legal advice is not performed;
   license values from npm lockfiles are inventory metadata only.
 

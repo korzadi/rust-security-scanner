@@ -13,6 +13,7 @@ This directory contains the product specification, architecture, security requir
 - [Architecture decision records](adr/) — recorded design decisions and trade-offs.
 - [Secret detection rules](SECRET_RULES.md) — rule catalogue, entropy thresholds, exclusion behavior, evaluation results and limitations.
 - [SCA engine](SCA_ENGINE.md) — supported ecosystems, OSV integration, cache/freshness, matching, remediation, license review and limitations.
+- [SAST rules](SAST_RULES.md) — rule catalogue, language-aware lexer behavior, findings/evidence fields, diagnostics, evaluation results and limitations.
 
 ## Project-wide rules
 

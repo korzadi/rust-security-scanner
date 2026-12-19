@@ -221,7 +221,7 @@ fn cli_scan_reports_sca_finding_inventory_cache_and_reuses_fresh_cache() {
         .iter()
         .map(|engine| engine["engine"].as_str().unwrap())
         .collect();
-    assert_eq!(engines, vec!["secrets", "sca"]);
+    assert_eq!(engines, vec!["secrets", "sca", "sast"]);
     let sca_engine = report["engines"]
         .as_array()
         .unwrap()

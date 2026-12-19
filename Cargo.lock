@@ -960,6 +960,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "rss-core",
+ "rss-sast",
  "rss-sca",
  "rss-secrets",
  "serde",
@@ -990,6 +991,19 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "rss-sast"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "regex",
+ "rss-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

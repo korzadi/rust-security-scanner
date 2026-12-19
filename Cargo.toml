@@ -4,6 +4,7 @@ members = [
     "crates/rss-core",
     "crates/rss-secrets",
     "crates/rss-sca",
+    "crates/rss-sast",
     "crates/rss-cli",
 ]
 
