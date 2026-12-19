@@ -5,19 +5,18 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 
 | Field | Value |
 | --- | --- |
-| Current career | 0 — Baseline |
-| Current stage | Baseline established; preparing Career 1 |
+| Current career | 1 — Engineering foundation (completed); preparing Career 2 |
 | Branch | `main` |
-| Verified product completion | 0% (foundation starts Career 1) |
-| Blockers | External commercial validation (Gates A–C) and release signing keys are outside this environment; no technical blocker at Career 0 |
+| Product completion verified | ~10% (foundation only; no scanner engines yet) |
+| Blockers | External commercial validation (Gates A–C) and release signing keys are outside this environment; no technical blocker |
 
 ## Career status
 
 | Career | Status | Verification evidence |
 | --- | --- | --- |
-| 0 Baseline | Completed (gate passed) | `docs/careers/CAREER_0_BASELINE.md` |
-| 1 Engineering foundation | Not started | — |
-| 2 Core scanning engine | Not started | — |
+| 0 Baseline | Completed (gate passed) | `docs/careers/CAREER_0_BASELINE.md`, commit `ccb26a1` |
+| 1 Engineering foundation | Completed (gate passed) | `docs/careers/CAREER_1_FOUNDATION.md`, commit `ad5fbd3`, 33 tests passed, clippy clean |
+| 2 Core scanning engine | In progress | — |
 | 3 CLI and repository discovery | Not started | — |
 | 4 Secret detection | Not started | — |
 | 5 SCA | Not started | — |
@@ -27,20 +26,24 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 9 Cloud API, agent, MCP, AI, integrations, web UI | Not started | — |
 | 10 Hardening and release | Not started | — |
 
-## Tests executed
+## Tests executed (cumulative)
 
 | Career | Command | Result |
 | --- | --- | --- |
-| 0 | Environment/repository audit commands (git, rustc/cargo, curl, psql, docker) | Baseline recorded; no product tests applicable |
+| 1 | `cargo fmt --all` | pass |
+| 1 | `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings` | pass |
+| 1 | `CARGO_BUILD_JOBS=2 cargo test --workspace --all-targets` | pass: 33 tests (26 core, 7 CLI) |
 
 ## Security checks
 
-No security controls implemented yet.
+- Redacting writer/logging unit tests executed (Career 1).
+- Config safety validation tests executed (Career 1).
 
 ## Known defects / limitations
 
-- Product implementation has not started (baseline only).
+- Scanner engines, CLI scan commands, cloud/MCP, and release hardening are not implemented yet.
+- `README.md` still describes initial development status; updated at release hardening.
 
 ## Next executable task
 
-Create the Career 1 Rust workspace and engineering foundation, run formatting/lint/tests/build, and commit the verified career.
+Career 2: implement scan context/lifecycle, finding/rule model, severity/confidence, orchestration with cancellation/timeouts/bounded concurrency, stable serialization and deterministic fixtures, then run tests and commit.
