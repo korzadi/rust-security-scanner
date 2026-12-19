@@ -41,11 +41,11 @@ be silently treated as clean.
    structurally unable to trigger findings without banning literal-argument
    rules (shell names, hash names). A `NotMember` start guard rejects matches
    preceded by identifier/member characters for `eval`/`exec`-style rules.
-4. **Documented contextual suppressions**, not generic whitelists: Python
-   `subprocess.*` calls only match when the balanced argument list contains
-   `shell=True` in code, and `yaml.load(` is suppressed when an explicit safe
-   loader appears in code on the same line. Both operate on masked text, so
-   literal strings cannot satisfy the suppression.
+4. **Documented contextual suppression**, not generic whitelists: `yaml.load(`
+   is suppressed only when an explicit safe loader appears in code within its
+   balanced argument list. The check operates on masked text, so literal
+   strings cannot satisfy the suppression; `shell=True` remains a direct
+   detection signal for Python shell execution.
 5. **Bounded output.** A run emits at most 10,000 findings
    (`MAX_SAST_FINDINGS`); reaching the cap stops matching, sets
    `sast.findings_truncated` and emits warning `sast.findings_limit`.
@@ -84,7 +84,7 @@ be silently treated as clean.
   Findings instead require manual data-flow confirmation, stated in report
   limitations.
 - **Suppression via blanket excludes of common APIs** (e.g. never flag
-  `subprocess.*`): would remove real coverage; targeted same-line context
+  `shell=True`): would remove real coverage; targeted call-boundary context
   checks keep the rules actionable without generic whitelists.
 
 ## Consequences and limitations
