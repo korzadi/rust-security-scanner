@@ -578,6 +578,34 @@ text = "os.system(cmd)"
     }
 
     #[test]
+    fn reviewed_false_positives_and_aliased_shell_are_handled() {
+        let rust = r#"
+pub const DESCRIPTION: &str = "
+Command::new(\"sh\")
+unsafe { }
+Sha1::new()
+";
+"#;
+        assert!(detect(Language::Rust, rust, None).is_empty());
+
+        let typescript = "interface Props {\n  dangerouslySetInnerHTML?: string;\n}\n";
+        assert!(detect(Language::TypeScript, typescript, None).is_empty());
+
+        let python_assignment = "verify = False\n";
+        assert!(detect(Language::Python, python_assignment, None).is_empty());
+
+        let aliased_shell = "sp.run(command, shell=True)\n";
+        let findings = detect(Language::Python, aliased_shell, None);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule_id, ids::PYTHON_SHELL_COMMAND);
+
+        let yaml_cross_call = "a = yaml.load(text); helper(yaml.SafeLoader)\n";
+        let findings = detect(Language::Python, yaml_cross_call, None);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule_id, ids::PYTHON_UNSAFE_DESERIALIZATION);
+    }
+
+    #[test]
     fn evidence_snippets_are_bounded_redacted_and_control_char_clean() {
         let line = format!(
             "eval(\"AKIAIOSFODNN7EXAMPLE\");\u{001b}[31m{}",
