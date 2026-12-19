@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/rss-core",
+    "crates/rss-secrets",
     "crates/rss-cli",
 ]
 

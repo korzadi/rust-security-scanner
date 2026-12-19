@@ -24,6 +24,7 @@ rss config validate [--config <PATH>]
 rss config show [--config <PATH>]
 rss config init [--output <PATH>] [--force]
 rss discover [PATH] [--format text|json] [--config <PATH>] [--progress] [--verbose]
+rss scan [PATH] [--format text|json] [--config <PATH>] [--progress]
 ```
 
 ### `rss discover`
@@ -52,14 +53,54 @@ rss discover . --format json
 rss discover /path/to/repository --format text --verbose --progress
 ```
 
+### `rss scan`
+
+Runs repository discovery and then orchestrates the enabled analysis engines
+against the bounded in-memory repository snapshot. In the current release the
+applicable engine is `secrets` (Career 4); additional engines are added in
+later careers. Disabled engines are skipped via `scan.disabled_engines`; if no
+applicable engine is enabled the scan fails with exit code `2`.
+
+- `PATH` defaults to `.` and must resolve to an existing directory; discovery
+  uses the same symlink-safe, bounded policy and limits as `rss discover`.
+- `--format` defaults to `text`; `json` emits one versioned `ScanReport`
+  document on stdout (`schema_version` `1.0.0`). Reports are passed through
+  centralized redaction before output and never contain raw matched secret
+  values; findings carry only metadata, location, redacted evidence and a
+  truncated SHA-256 fingerprint.
+- `--config` overrides `.rss.toml` discovery; the configuration is validated
+  before scanning.
+- `--progress` writes redacted start/engine/completion lines to stderr.
+- Ctrl-C requests cooperative cancellation of discovery/analysis.
+- A `Completed` scan exits `0` even when findings exist or warning/info
+  diagnostics are present (CI fail-on policy is planned for Career 8).
+- `CompletedWithErrors`, `Failed`, `Cancelled` or timed-out scans exit `3`;
+  invalid usage/configuration/path inputs exit `2`.
+- Text output includes scan id/status/tool/timestamps/target, finding counts,
+  engine statuses, findings (severity, confidence, rule id, category, title,
+  location, summary, fingerprint, remediation), diagnostics, metadata and
+  limitations. All untrusted text fields are redacted and control characters
+  are escaped. JSON output relies on JSON string escaping and centralized
+  redaction.
+- Secret findings use rule metadata in `docs/SECRET_RULES.md`; findings are
+  sorted deterministically (severity, category, rule id, location, id) and
+  deduplicated by id.
+
+Example:
+
+```bash
+rss scan . --format json
+rss scan /path/to/repository --progress
+```
+
 ## Stable exit codes
 
 | Code | Name | Meaning for RSS |
 | --- | --- | --- |
-| `0` | success | Requested operation completed. For `discover`, inspect diagnostics/truncation for coverage limits. |
+| `0` | success | Requested operation completed. For `discover`/`scan`, inspect diagnostics/truncation/findings for coverage limits; findings alone do not change the exit code in this release. |
 | `1` | policy failure | Reserved for scans where findings meet the configured failure policy (Career 8). |
-| `2` | usage/config error | Invalid command line, configuration, target path, unsafe path or authorization denial. Nothing was scanned. |
-| `3` | scan error | Scan/discovery failed operationally, timed out, was cancelled, or completed with operational errors requiring non-zero execution status. |
+| `2` | usage/config error | Invalid command line, configuration, target path, unsafe path, no applicable enabled engine or authorization denial. Nothing was scanned or analyzed. |
+| `3` | scan error | Scan/discovery failed operationally, timed out, was cancelled, or completed with engine errors requiring non-zero execution status. |
 | `4` | blocked | Reserved for actions blocked by a safety/authorization policy before execution. |
 
 Exit codes are defined in `crates/rss-core/src/exit_codes.rs` and must remain
@@ -180,6 +221,24 @@ Top-level fields:
 - `discovery.directory_unreadable` (error)
 - `discovery.directory_entry_error` (error)
 - `discovery.path_escape` (error)
+
+## Secret-engine diagnostic codes
+
+- `secrets.exclusions_configured` (warning, rule ids listed)
+- `secrets.unknown_exclusion` (warning, configured value redacted)
+- `secrets.paths_excluded` (warning, count of excluded files)
+- `secrets.entropy_disabled` (info)
+
+`ScanReport` JSON top-level fields: `schema_version`, `scan_id`, `tool`,
+`target`, `status` (`queued`, `validating`, `running`, `completed`,
+`completed_with_errors`, `failed`, `cancelled`), `started_at`, `completed_at`,
+`duration_ms`, `engines` (name/version/status/count/message), `summary`
+(severity/category/status counts and engine counts), `findings`, `diagnostics`,
+`dependencies`, `metadata` and `limitations`. Finding and diagnostic shapes are
+defined in `crates/rss-core/src/model.rs`. Secret-engine metadata keys include
+`secrets.rules_evaluated`, `secrets.files_scanned`,
+`secrets.files_entropy_eligible`, `secrets.excluded_files`,
+`secrets.entropy_enabled`, `secrets.rule_set_version` and `limitations`.
 
 ## Limitations and non-guarantees
 

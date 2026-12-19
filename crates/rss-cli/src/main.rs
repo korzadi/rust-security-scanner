@@ -6,10 +6,17 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use rss_core::config::Config;
+use rss_core::context::ScanRequest;
 use rss_core::discovery::{discover_repository, DiscoveryReport};
+use rss_core::engine::Engine;
 use rss_core::error::{Result, RssError};
 use rss_core::exit_codes;
+use rss_core::model::{Location, ScanReport, ScanStatus};
+use rss_core::orchestrator::ScanOrchestrator;
 use rss_core::redact::Redactor;
+use rss_core::CancellationToken;
+use rss_secrets::SecretsEngine;
+use std::sync::Arc;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -32,6 +39,8 @@ enum Command {
     },
     /// Discover repository files, manifests and lockfiles under resource limits.
     Discover(DiscoverArgs),
+    /// Scan a local repository with enabled analysis engines.
+    Scan(ScanArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -86,6 +95,22 @@ struct DiscoverArgs {
     verbose: bool,
 }
 
+#[derive(Debug, Args)]
+struct ScanArgs {
+    /// Repository directory to scan.
+    #[arg(default_value = ".")]
+    path: PathBuf,
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+    format: OutputFormat,
+    /// Explicit configuration file. When omitted, searches for .rss.toml.
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// Emit progress messages on stderr (redacted, no file contents).
+    #[arg(long)]
+    progress: bool,
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(cli) {
@@ -106,6 +131,7 @@ fn run(cli: Cli) -> Result<u8> {
             ConfigCommand::Init(args) => config_init(args),
         },
         Command::Discover(args) => discover(args),
+        Command::Scan(args) => scan(args),
     }
 }
 
@@ -195,6 +221,170 @@ fn discover(args: DiscoverArgs) -> Result<u8> {
         OutputFormat::Text => print_discovery_text(&report, args.verbose),
     }
     Ok(exit_codes::EXIT_SUCCESS)
+}
+
+fn scan(args: ScanArgs) -> Result<u8> {
+    let (_, config) = resolve_config(args.config.as_deref())?;
+    config.validate()?;
+    let redactor = Redactor::new();
+
+    if args.progress {
+        let path = redactor.redact_text(&args.path.display().to_string());
+        eprintln!("discovering {} ...", safe_text(&path));
+    }
+
+    let snapshot = discover_repository(&args.path, &config)?;
+    if args.progress {
+        eprintln!(
+            "discovery completed: {} file(s) admitted, truncated={}",
+            snapshot.files.len(),
+            snapshot.truncated
+        );
+        eprintln!("running analysis engines ...");
+    }
+
+    let engines: Vec<Arc<dyn Engine>> = vec![Arc::new(SecretsEngine::new())];
+    let orchestrator = ScanOrchestrator::new(engines);
+    let request = ScanRequest::repository(args.path.display().to_string());
+    let cancellation = CancellationToken::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let signal_token = cancellation.clone();
+    runtime.spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            signal_token.cancel();
+        }
+    });
+    let mut report = runtime.block_on(orchestrator.run(
+        request,
+        config,
+        Some(Arc::new(snapshot)),
+        cancellation,
+    ))?;
+    report.redact_in_place(&redactor);
+
+    if args.progress {
+        eprintln!(
+            "scan {} completed: status={}, findings={}",
+            safe_text(&report.scan_id),
+            report.status,
+            report.summary.total
+        );
+    }
+
+    match args.format {
+        OutputFormat::Json => {
+            let output = serde_json::to_string_pretty(&report)?;
+            println!("{output}");
+        }
+        OutputFormat::Text => print_scan_text(&report),
+    }
+
+    let code = match report.status {
+        ScanStatus::Completed => exit_codes::EXIT_SUCCESS,
+        _ => exit_codes::EXIT_SCAN_ERROR,
+    };
+    Ok(code)
+}
+
+fn print_scan_text(report: &ScanReport) {
+    println!("scan_id: {}", safe_text(&report.scan_id));
+    println!("schema_version: {}", report.schema_version);
+    println!("status: {}", report.status);
+    println!("tool: {} {}", report.tool.name, report.tool.version);
+    println!("started_at: {}", safe_text(&report.started_at));
+    println!("completed_at: {}", safe_text(&report.completed_at));
+    println!("duration_ms: {}", report.duration_ms);
+    println!("target: {}", safe_text(&target_display(&report.target)));
+    println!(
+        "findings: {} (critical: {}, high: {}, medium: {}, low: {}, informational: {})",
+        report.summary.total,
+        report.summary.critical,
+        report.summary.high,
+        report.summary.medium,
+        report.summary.low,
+        report.summary.informational
+    );
+    if !report.engines.is_empty() {
+        println!("engines:");
+        for engine in &report.engines {
+            let message = engine
+                .message
+                .as_deref()
+                .map(|value| format!(" — {}", safe_text(value)))
+                .unwrap_or_default();
+            println!(
+                "  - {} {} [{}] findings={}{}",
+                safe_text(&engine.engine),
+                safe_text(&engine.version),
+                engine.status,
+                engine.findings_count,
+                message
+            );
+        }
+    }
+    if !report.findings.is_empty() {
+        println!("findings:");
+        for finding in &report.findings {
+            println!(
+                "  - [{}] {} ({}, confidence={}, status={})",
+                finding.severity,
+                safe_text(&finding.rule_id),
+                finding.category,
+                finding.confidence,
+                finding.status
+            );
+            println!("    title: {}", safe_text(&finding.title));
+            println!(
+                "    location: {}",
+                safe_text(&location_display(&finding.location))
+            );
+            println!("    summary: {}", safe_text(&finding.evidence.summary));
+            if let Some(fingerprint) = finding.evidence.attributes.get("fingerprint") {
+                println!("    fingerprint: {}", safe_text(fingerprint));
+            }
+            println!("    remediation: {}", safe_text(&finding.remediation));
+        }
+    }
+    if !report.diagnostics.is_empty() {
+        println!("diagnostics:");
+        for diagnostic in &report.diagnostics {
+            let engine = diagnostic
+                .engine
+                .as_deref()
+                .map(|value| format!(" [{}]", safe_text(value)))
+                .unwrap_or_default();
+            println!(
+                "  - [{}]{} {}: {}",
+                diagnostic.level,
+                engine,
+                safe_text(&diagnostic.code),
+                safe_text(&diagnostic.message)
+            );
+        }
+    }
+    if !report.metadata.is_empty() {
+        println!("metadata:");
+        for (key, value) in &report.metadata {
+            println!("  - {}: {}", safe_text(key), safe_text(value));
+        }
+    }
+    println!("limitations:");
+    for limitation in &report.limitations {
+        println!("  - {}", safe_text(limitation));
+    }
+}
+
+fn target_display(target: &rss_core::ScanTarget) -> String {
+    match target {
+        rss_core::ScanTarget::Repository { path } => format!("repository: {path}"),
+        rss_core::ScanTarget::Url { url } => format!("url: {url}"),
+    }
+}
+
+fn location_display(location: &Location) -> String {
+    location.display()
 }
 
 fn print_discovery_text(report: &DiscoveryReport, verbose: bool) {

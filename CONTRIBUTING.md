@@ -28,10 +28,12 @@ Development install of the CLI:
 ```bash
 CARGO_BUILD_JOBS=2 cargo install --path crates/rss-cli --locked
 rss discover . --format json
+rss scan . --format json
 ```
 
 See `docs/CLI_CONTRACT.md` for the command, output-schema, discovery-safety and
-exit-code contract, and `docs/adr/` for architecture decisions.
+exit-code contract, `docs/SECRET_RULES.md` for the secret detection rules and
+limitations, and `docs/adr/` for architecture decisions.
 
 ## Workspace rules
 

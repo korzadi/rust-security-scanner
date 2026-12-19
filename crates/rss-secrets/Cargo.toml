@@ -1,0 +1,23 @@
+[package]
+name = "rss-secrets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Deterministic secret detection engine for Rust Security Scanner"
+
+[lints]
+workspace = true
+
+[dependencies]
+rss-core = { path = "../rss-core" }
+async-trait.workspace = true
+regex.workspace = true
+serde.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
