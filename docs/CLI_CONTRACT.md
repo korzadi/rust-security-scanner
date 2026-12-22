@@ -25,6 +25,7 @@ rss config show [--config <PATH>]
 rss config init [--output <PATH>] [--force]
 rss discover [PATH] [--format text|json] [--config <PATH>] [--progress] [--verbose]
 rss scan [PATH] [--format text|json] [--config <PATH>] [--progress]
+rss web-scan <URL> --confirm-authorized [--format text|json] [--config <PATH>] [--progress]
 ```
 
 ### `rss discover`
@@ -58,7 +59,7 @@ rss discover /path/to/repository --format text --verbose --progress
 Runs repository discovery and then orchestrates the enabled analysis engines
 against the bounded in-memory repository snapshot. In the current release the
 applicable engines are `secrets` (Career 4), `sca` (Career 5) and `sast`
-(Career 6); DAST engines are added in later careers. Disabled engines are
+(Career 6). Disabled engines are
 skipped via `scan.disabled_engines`; if no applicable engine is enabled the
 scan fails with exit code `2`.
 
@@ -110,6 +111,47 @@ Example:
 ```bash
 rss scan . --format json
 rss scan /path/to/repository --progress
+```
+
+### `rss web-scan`
+
+Runs bounded, passive web/API checks against one explicitly authorized URL
+target through the `dast` engine (Career 7). Only non-destructive GET requests
+are sent; no form submission, fuzzing, brute force or state-changing
+interaction exists. All other engines are reported as skipped for URL targets.
+
+- `<URL>` must use `http` or `https`, must include a hostname, must not embed
+  credentials or fragments, and its effective port must be part of
+  `[dast].allowed_ports` (default `80, 443`).
+- `--confirm-authorized` is **required**: the command refuses to perform any
+  network activity unless the operator explicitly confirms they are authorized
+  to assess the target (exit `2`; no connection is attempted).
+- `--format` defaults to `text`; `json` emits one versioned `ScanReport`
+  document on stdout (`schema_version` `1.0.0`), passed through centralized
+  redaction. Response bodies are never stored; cookie values never appear in
+  findings or diagnostics (only cookie names and attribute flags).
+- `--config` overrides `.rss.toml` discovery; the configuration is validated
+  before scanning.
+- `--progress` writes redacted progress lines to stderr.
+- Ctrl-C requests cooperative cancellation between requests.
+- Exit codes match `rss scan`: `Completed` exits `0` even with findings;
+  `CompletedWithErrors`/`Failed`/`Cancelled` exit `3`; invalid usage,
+  configuration, policy rejection or missing authorization exits `2`.
+- Network safety: every hop — including redirect destinations — is re-resolved
+  and re-validated against the policy in `docs/DAST_ENGINE.md`. Cloud
+  metadata addresses and hostnames are always blocked; private/loopback
+  targets additionally require `dast.allow_private_targets = true`.
+  Connections are pinned to policy-approved addresses and never routed
+  through ambient proxies.
+- DAST findings use rule metadata in `docs/DAST_ENGINE.md`; diagnostics use
+  the `dast.*` codes listed below. Findings are sorted and deduplicated like
+  all engines.
+
+Example:
+
+```bash
+rss web-scan https://example.example --confirm-authorized --format json
+rss web-scan http://127.0.0.1:8080/ --confirm-authorized --progress --config ./lab/.rss.toml
 ```
 
 ## Stable exit codes
@@ -315,6 +357,40 @@ redacted snippet evidence plus `language`, `cwe`, `detection` and
 `sast.unsupported_source_files_skipped`, `sast.findings`,
 `sast.findings_truncated`, `sast.rule_set_version` and `limitations` (also
 copied into `report.limitations`).
+
+## DAST-engine diagnostic codes
+
+Diagnostic codes emitted by the passive web/API engine (`rss web-scan`,
+rule catalogue in `docs/DAST_ENGINE.md`):
+
+- `dast.invalid_target` (error) — the validated target has no hostname; no
+  requests were issued.
+- `dast.resolution_failed` (error) — the target hostname could not be
+  resolved; no requests were issued.
+- `dast.request_failed` (error) — the initial request did not complete
+  (connection refused, timeout or TLS failure). The scan completes with
+  errors; `dast.target_reachable` is `false`.
+- `dast.hop_resolution_failed` (warning) — a redirect hop could not be
+  resolved; the chain was truncated.
+- `dast.hop_request_failed` (warning) — a redirect hop request did not
+  complete; the chain was truncated.
+- `dast.invalid_redirect` (warning) — a redirect location was empty,
+  contained control characters or could not be joined; the chain was
+  truncated.
+- `dast.redirect_blocked_by_policy` (warning) — a redirect destination was
+  rejected by the network safety policy (scheme, port or address class); the
+  chain was truncated and the destination was never contacted.
+- `dast.redirect_limit_reached` (warning) — the configured redirect limit was
+  reached; the chain was truncated.
+- `dast.tls_inspection_failed` (warning) — the certificate observation
+  handshake did not complete; TLS-based findings for that endpoint are not
+  reported. HTTP analysis is unaffected.
+
+DAST report metadata keys: `dast.requests_issued`,
+`dast.responses_inspected`, `dast.target_reachable`,
+`dast.truncated_responses`, `dast.tls_observations` and `limitations` (also
+copied into `report.limitations`). The `[dast]` configuration section is
+documented in `docs/DAST_ENGINE.md`.
 
 ## Limitations and non-guarantees
 
