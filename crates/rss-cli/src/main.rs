@@ -15,6 +15,7 @@ use rss_core::model::{Location, ScanReport, ScanStatus};
 use rss_core::orchestrator::ScanOrchestrator;
 use rss_core::redact::Redactor;
 use rss_core::CancellationToken;
+use rss_dast::DastEngine;
 use rss_sast::SastEngine;
 use rss_sca::ScaEngine;
 use rss_secrets::SecretsEngine;
@@ -43,6 +44,8 @@ enum Command {
     Discover(DiscoverArgs),
     /// Scan a local repository with enabled analysis engines.
     Scan(ScanArgs),
+    /// Run passive web/API checks against an explicitly authorized URL target.
+    WebScan(WebScanArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -113,6 +116,24 @@ struct ScanArgs {
     progress: bool,
 }
 
+#[derive(Debug, Args)]
+struct WebScanArgs {
+    /// URL target to assess (http or https).
+    url: String,
+    /// Confirm you are authorized to assess this target. Required.
+    #[arg(long)]
+    confirm_authorized: bool,
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+    format: OutputFormat,
+    /// Explicit configuration file. When omitted, searches for .rss.toml.
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// Emit progress messages on stderr (redacted, no file contents).
+    #[arg(long)]
+    progress: bool,
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(cli) {
@@ -134,6 +155,7 @@ fn run(cli: Cli) -> Result<u8> {
         },
         Command::Discover(args) => discover(args),
         Command::Scan(args) => scan(args),
+        Command::WebScan(args) => web_scan(args),
     }
 }
 
@@ -268,6 +290,73 @@ fn scan(args: ScanArgs) -> Result<u8> {
         Some(Arc::new(snapshot)),
         cancellation,
     ))?;
+    report.redact_in_place(&redactor);
+
+    if args.progress {
+        eprintln!(
+            "scan {} completed: status={}, findings={}",
+            safe_text(&report.scan_id),
+            report.status,
+            report.summary.total
+        );
+    }
+
+    match args.format {
+        OutputFormat::Json => {
+            let output = serde_json::to_string_pretty(&report)?;
+            println!("{output}");
+        }
+        OutputFormat::Text => print_scan_text(&report),
+    }
+
+    let code = match report.status {
+        ScanStatus::Completed => exit_codes::EXIT_SUCCESS,
+        _ => exit_codes::EXIT_SCAN_ERROR,
+    };
+    Ok(code)
+}
+
+fn web_scan(args: WebScanArgs) -> Result<u8> {
+    let (_, config) = resolve_config(args.config.as_deref())?;
+    config.validate()?;
+    let redactor = Redactor::new();
+
+    if !args.confirm_authorized {
+        return Err(RssError::Forbidden(
+            "passive web/API assessment requires --confirm-authorized: you must confirm you \
+             are authorized to assess this target before any network activity"
+                .into(),
+        ));
+    }
+
+    if args.progress {
+        let target = redactor.redact_url(&args.url);
+        eprintln!("validating target and network policy ...");
+        eprintln!(
+            "assessing {} (passive GET requests only) ...",
+            safe_text(&target)
+        );
+    }
+
+    let engines: Vec<Arc<dyn Engine>> = vec![
+        Arc::new(SecretsEngine::new()),
+        Arc::new(ScaEngine::new()),
+        Arc::new(SastEngine::new()),
+        Arc::new(DastEngine::new()),
+    ];
+    let orchestrator = ScanOrchestrator::new(engines);
+    let request = ScanRequest::url(args.url.clone()).authorized(args.confirm_authorized);
+    let cancellation = CancellationToken::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let signal_token = cancellation.clone();
+    runtime.spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            signal_token.cancel();
+        }
+    });
+    let mut report = runtime.block_on(orchestrator.run(request, config, None, cancellation))?;
     report.redact_in_place(&redactor);
 
     if args.progress {

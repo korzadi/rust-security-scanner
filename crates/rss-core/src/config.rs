@@ -190,6 +190,9 @@ pub struct DastConfig {
     pub max_redirects: usize,
     pub max_concurrency: usize,
     pub user_agent: String,
+    /// Effective ports the passive engine may contact. Defaults to the web
+    /// ports only; every hop of a redirect is re-validated against this list.
+    pub allowed_ports: Vec<u16>,
 }
 
 impl Default for DastConfig {
@@ -202,6 +205,7 @@ impl Default for DastConfig {
             max_redirects: 5,
             max_concurrency: 4,
             user_agent: format!("RustSecurityScanner/{}", crate::version::ENGINE_VERSION),
+            allowed_ports: vec![80, 443],
         }
     }
 }
@@ -530,6 +534,17 @@ impl DastConfig {
         {
             errors.push("dast.user_agent must be 1-200 printable characters".into());
         }
+        let unique_ports = self
+            .allowed_ports
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>();
+        if self.allowed_ports.is_empty()
+            || self.allowed_ports.len() > 8
+            || self.allowed_ports.contains(&0)
+            || unique_ports.len() != self.allowed_ports.len()
+        {
+            errors.push("dast.allowed_ports must be 1-8 unique ports between 1 and 65535".into());
+        }
     }
 }
 
@@ -720,6 +735,21 @@ mod tests {
     fn unsafe_exclude_directory_is_rejected() {
         let err = Config::parse_str("[scan]\nexclude_directories = [\"../secret\"]\n").unwrap_err();
         assert!(err.to_string().contains("exclude_directories"));
+    }
+
+    #[test]
+    fn dast_allowed_ports_are_validated() {
+        let err = Config::parse_str("[dast]\nallowed_ports = []\n").unwrap_err();
+        assert!(err.to_string().contains("dast.allowed_ports"));
+
+        let err = Config::parse_str("[dast]\nallowed_ports = [443, 80, 443]\n").unwrap_err();
+        assert!(err.to_string().contains("dast.allowed_ports"));
+
+        let err = Config::parse_str("[dast]\nallowed_ports = [0]\n").unwrap_err();
+        assert!(err.to_string().contains("dast.allowed_ports"));
+
+        let parsed = Config::parse_str("[dast]\nallowed_ports = [80, 8443]\n").unwrap();
+        assert_eq!(parsed.dast.allowed_ports, vec![80, 8443]);
     }
 
     #[test]
