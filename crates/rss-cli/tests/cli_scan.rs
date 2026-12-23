@@ -20,6 +20,10 @@ fn write_file(root: &Path, relative: &str, content: &str) {
 
 fn secret_fixture() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
+    // Redaction/output tests are content-focused; opt out of the CI exit
+    // policy so the critical secret finding keeps exit 0 here. Exit-code
+    // policy behavior is covered by cli_reporting.rs.
+    write_file(dir.path(), ".rss.toml", "[policy]\nfail_on = \"none\"\n");
     write_file(
         dir.path(),
         "Cargo.toml",
@@ -168,7 +172,7 @@ fn scan_honors_exclusion_configuration_and_emits_warnings() {
     write_file(
         fixture.path(),
         ".rss.toml",
-        "[secrets]\nentropy_enabled = false\nexclusions = [\"RSS-SECRET-001\", \"RSS-SECRET-999\"]\n",
+        "[secrets]\nentropy_enabled = false\nexclusions = [\"RSS-SECRET-001\", \"RSS-SECRET-999\"]\n\n[policy]\nfail_on = \"none\"\n",
     );
     let output = run_scan(fixture.path(), &[".", "--format", "json"]);
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -211,6 +215,7 @@ fn scan_invalid_path_and_config_use_usage_exit_code() {
 #[test]
 fn scan_repository_with_special_characters_escapes_terminal_output() {
     let dir = tempfile::tempdir().unwrap();
+    write_file(dir.path(), ".rss.toml", "[policy]\nfail_on = \"none\"\n");
     let hostile_name = "bad\u{001b}[31mname.txt";
     // Reject invalid control characters on file systems if the OS refuses, but
     // this host permits them; content is synthetic and redacted either way.

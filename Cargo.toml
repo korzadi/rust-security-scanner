@@ -6,6 +6,7 @@ members = [
     "crates/rss-sca",
     "crates/rss-sast",
     "crates/rss-dast",
+    "crates/rss-report",
     "crates/rss-cli",
 ]
 

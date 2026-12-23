@@ -1079,6 +1079,7 @@ dependencies = [
  "clap",
  "rss-core",
  "rss-dast",
+ "rss-report",
  "rss-sast",
  "rss-sca",
  "rss-secrets",
@@ -1128,6 +1129,16 @@ dependencies = [
  "tokio-rustls",
  "url",
  "x509-parser",
+]
+
+[[package]]
+name = "rss-report"
+version = "0.1.0"
+dependencies = [
+ "rss-core",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

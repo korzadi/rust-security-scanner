@@ -187,7 +187,7 @@ fn sca_fixture(server_addr: SocketAddr, cache_path: &Path) -> tempfile::TempDir 
         dir.path(),
         ".rss.toml",
         &format!(
-            "[sca]\nosv_base_url = \"http://{}\"\ncache_path = \"{}\"\nfresh_hours = 24\ntimeout_seconds = 5\n",
+            "[sca]\nosv_base_url = \"http://{}\"\ncache_path = \"{}\"\nfresh_hours = 24\ntimeout_seconds = 5\n\n[policy]\nfail_on = \"none\"\n",
             server_addr,
             cache_path.display()
         ),

@@ -25,6 +25,10 @@ fn run_scan(dir: &Path, args: &[&str]) -> Output {
 
 fn sast_fixture() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
+    // Reporting tests are content-focused; opt out of the CI exit policy so
+    // high-severity SAST findings keep the historical exit 0 here. Exit-code
+    // policy behavior is covered by cli_reporting.rs.
+    write_file(dir.path(), ".rss.toml", "[policy]\nfail_on = \"none\"\n");
     write_file(
         dir.path(),
         "src/main.rs",

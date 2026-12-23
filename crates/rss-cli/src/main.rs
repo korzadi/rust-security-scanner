@@ -79,6 +79,8 @@ struct InitArgs {
 enum OutputFormat {
     Text,
     Json,
+    Sarif,
+    Html,
 }
 
 #[derive(Debug, Args)]
@@ -243,6 +245,11 @@ fn discover(args: DiscoverArgs) -> Result<u8> {
             println!("{output}");
         }
         OutputFormat::Text => print_discovery_text(&report, args.verbose),
+        OutputFormat::Sarif | OutputFormat::Html => {
+            return Err(RssError::InvalidInput(
+                "discover supports text and json output only".into(),
+            ));
+        }
     }
     Ok(exit_codes::EXIT_SUCCESS)
 }
@@ -286,7 +293,7 @@ fn scan(args: ScanArgs) -> Result<u8> {
     });
     let mut report = runtime.block_on(orchestrator.run(
         request,
-        config,
+        config.clone(),
         Some(Arc::new(snapshot)),
         cancellation,
     ))?;
@@ -301,19 +308,7 @@ fn scan(args: ScanArgs) -> Result<u8> {
         );
     }
 
-    match args.format {
-        OutputFormat::Json => {
-            let output = serde_json::to_string_pretty(&report)?;
-            println!("{output}");
-        }
-        OutputFormat::Text => print_scan_text(&report),
-    }
-
-    let code = match report.status {
-        ScanStatus::Completed => exit_codes::EXIT_SUCCESS,
-        _ => exit_codes::EXIT_SCAN_ERROR,
-    };
-    Ok(code)
+    emit_report_and_exit_code(args.format, &report, &config.policy, args.progress)
 }
 
 fn web_scan(args: WebScanArgs) -> Result<u8> {
@@ -356,7 +351,8 @@ fn web_scan(args: WebScanArgs) -> Result<u8> {
             signal_token.cancel();
         }
     });
-    let mut report = runtime.block_on(orchestrator.run(request, config, None, cancellation))?;
+    let mut report =
+        runtime.block_on(orchestrator.run(request, config.clone(), None, cancellation))?;
     report.redact_in_place(&redactor);
 
     if args.progress {
@@ -368,16 +364,47 @@ fn web_scan(args: WebScanArgs) -> Result<u8> {
         );
     }
 
-    match args.format {
+    emit_report_and_exit_code(args.format, &report, &config.policy, args.progress)
+}
+
+/// Emit the report in the requested format and compute the exit code from
+/// the operational status and the `[policy]` CI exit rules.
+fn emit_report_and_exit_code(
+    format: OutputFormat,
+    report: &ScanReport,
+    policy: &rss_core::config::PolicyConfig,
+    progress: bool,
+) -> Result<u8> {
+    let outcome = rss_report::evaluate(report, policy)?;
+    if progress && outcome.should_fail {
+        eprintln!(
+            "policy: {} finding(s) meet the configured failure threshold ('{}')",
+            outcome.failure_count(),
+            policy.fail_on
+        );
+    }
+    match format {
         OutputFormat::Json => {
-            let output = serde_json::to_string_pretty(&report)?;
+            let output = serde_json::to_string_pretty(report)?;
             println!("{output}");
         }
-        OutputFormat::Text => print_scan_text(&report),
+        OutputFormat::Text => print_scan_text(report),
+        OutputFormat::Sarif => {
+            let output = serde_json::to_string_pretty(&rss_report::render_sarif(report))?;
+            println!("{output}");
+        }
+        OutputFormat::Html => println!("{}", rss_report::html::render(report)),
     }
-
+    // Operational failures take precedence over the findings policy: a scan
+    // that did not complete cleanly must never report exit 1.
     let code = match report.status {
-        ScanStatus::Completed => exit_codes::EXIT_SUCCESS,
+        ScanStatus::Completed => {
+            if outcome.should_fail {
+                exit_codes::EXIT_POLICY_FAILURE
+            } else {
+                exit_codes::EXIT_SUCCESS
+            }
+        }
         _ => exit_codes::EXIT_SCAN_ERROR,
     };
     Ok(code)

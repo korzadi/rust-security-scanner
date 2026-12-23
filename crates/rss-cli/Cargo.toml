@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 rss-core = { path = "../rss-core" }
 rss-dast = { path = "../rss-dast" }
+rss-report = { path = "../rss-report" }
 rss-secrets = { path = "../rss-secrets" }
 rss-sca = { path = "../rss-sca" }
 rss-sast = { path = "../rss-sast" }
