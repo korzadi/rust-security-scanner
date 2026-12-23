@@ -15,6 +15,7 @@ This directory contains the product specification, architecture, security requir
 - [SCA engine](SCA_ENGINE.md) — supported ecosystems, OSV integration, cache/freshness, matching, remediation, license review and limitations.
 - [SAST rules](SAST_RULES.md) — rule catalogue, language-aware lexer behavior, findings/evidence fields, diagnostics, evaluation results and limitations.
 - [DAST engine](DAST_ENGINE.md) — passive web/API checks, network safety policy, rule catalogue, configuration, evaluation results and limitations.
+- [Reporting and CI integration](REPORTING.md) — JSON/SARIF/HTML reports, finding filters, CI exit policy and pipeline examples.
 
 ## Project-wide rules
 

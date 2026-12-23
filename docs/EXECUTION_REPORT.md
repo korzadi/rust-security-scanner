@@ -5,9 +5,9 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 
 | Field | Value |
 | --- | --- |
-| Current career | 7 — Passive DAST (completed); preparing Career 8 |
+| Current career | 8 — Reporting and CI/CD (completed); preparing Career 9 |
 | Branch | `main` |
-| Product completion verified | ~58% (foundation, core orchestration, local discovery, secret detection, SCA Cargo/npm inventory + OSV matching CLI, initial SAST Rust/JS-TS/Python, passive DAST engine + `rss web-scan`; reporting/CI-exit-policy/cloud/release pending) |
+| Product completion verified | ~65% (foundation, core orchestration, local discovery, secret detection, SCA Cargo/npm inventory + OSV matching CLI, initial SAST Rust/JS-TS/Python, passive DAST engine + `rss web-scan`, JSON/SARIF/HTML reporting + filters + CI exit policy; cloud/MCP/AI/release pending) |
 | Blockers | External commercial validation (Gates A–C) and release signing keys are outside this environment; no technical blocker. Environment note: this machine's command sandbox denies chmod/unix-socket syscalls and breaks egress; the test suite and network-dependent steps run outside it. |
 
 ## Career status
@@ -22,7 +22,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 5 SCA | Completed (gate passed) | `docs/careers/CAREER_5_SCA.md`, commit `7ef27cb`, 151 tests passed, fmt/clippy clean, installed `rss scan` verified with offline OSV cache fixture |
 | 6 SAST | Completed (gate passed) | `docs/careers/CAREER_6_SAST.md`, commits `d9c8b28`, `733ec20`, `8d5eaa2`, 175 tests passed, fmt/clippy clean, positive corpus 12/12, negative corpus 0 FP, installed `rss scan` verified |
 | 7 Passive DAST | Completed (gate passed) | `docs/careers/CAREER_7_DAST.md`, commit `11e8e5a`, 233 tests passed, fmt/clippy clean, installed `rss web-scan` verified against a loopback lab incl. `--confirm-authorized` refusal path |
-| 8 Reporting and CI/CD | Not started | — |
+| 8 Reporting and CI/CD | Completed (gate passed) | `docs/careers/CAREER_8_REPORTING.md`, commit `ad28206`, 265 tests passed, fmt/clippy clean, installed CLI emits valid SARIF and escaped HTML, end-to-end exit-code tests for policy paths |
 | 9 Cloud API, agent, MCP, AI, integrations, web UI | Not started | — |
 | 10 Hardening and release | Not started | — |
 
@@ -37,6 +37,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 | 5 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --debug`; installed offline `rss scan` JSON/text against cached synthetic OSV fixture | pass: 151 tests (71 core unit + 3 schema compat + 31 SCA unit + 7 SCA engine fixtures + 13 secrets unit + 4 secrets eval + 7 CLI basics + 6 CLI discover + 3 CLI SCA + 6 CLI scan); installed scan exit 0, finding `RSS-SCA-002`/`GHSA-demo-1`, dependency advisory ids and freshness/source metadata visible, no raw synthetic secret leakage |
 | 6 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root /tmp/rss-cli-install2 --debug`; installed `rss scan` JSON against SAST positive/negative fixtures | pass: 175 tests (71 core unit + 3 schema compat + 17 SAST unit + 3 SAST eval + 13 secrets unit + 4 secrets eval + 31 SCA unit + 7 SCA engine fixtures + 7 CLI basics + 6 CLI discover + 3 CLI SCA + 6 CLI scan + 4 CLI SAST); SAST positive eval 12/12 recall, 0 FP; negative eval 5 files, 1 unsupported skipped, 0 findings; installed scan exit 0 with 12 SAST findings and clean fixture exit 0 |
 | 7 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root $TMPDIR/rss-cli-install7 --debug --offline`; installed `rss web-scan` JSON/text against a loopback lab, plus a run without `--confirm-authorized` | pass: 233 tests (72 core unit incl. dast allowed_ports + 3 schema compat + 29 DAST unit + 17 DAST engine + 7 DAST lab + 13 secrets unit + 4 secrets eval + 31 SCA unit + 7 SCA engine fixtures + 17 SAST unit + 3 SAST eval + 7 CLI basics + 6 CLI discover + 3 CLI SCA + 6 CLI scan + 4 CLI SAST + 4 CLI web-scan); installed web-scan completed with 5 findings (001/004/005/006/011), unauthorized run refused with exit 2 and no network activity |
+| 8 | `cargo fmt --all -- --check`; clippy `-D warnings`; `cargo test --workspace --all-targets`; `cargo install --path crates/rss-cli --root $TMPDIR/rss-cli-install8 --debug --offline`; installed `rss scan --format sarif|html|json` against a critical-secret fixture | pass: 265 tests (72 core unit + 3 schema compat + 26 report unit + 13 secrets unit + 4 secrets eval + 17 SAST unit + 3 SAST eval + 31 SCA unit + 7 SCA engine fixtures + 29 DAST unit + 17 DAST engine + 7 DAST lab + 7 CLI basics + 6 CLI discover + 3 CLI SCA + 6 CLI scan + 4 CLI SAST + 6 CLI reporting + 4 CLI web-scan); default policy exits 1 on critical findings, fail_on=none exits 0, ignored rules keep findings visible, discover rejects sarif/html with exit 2 |
 
 ## Security checks
 
@@ -55,7 +56,7 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 - SCA supports only Cargo (crates.io) and npm manifests/lockfiles, explicit version lists and OSV `SEMVER` ranges; stale/unavailable/unsupported data and range types are diagnosed rather than treated as clean. License metadata comes only from npm lockfile fields (not legal classification); synthetic fixtures are not a real-world benchmark. Full limitations in `docs/SCA_ENGINE.md`.
 - SAST supports only 12 line-oriented rules for Rust, JavaScript/TypeScript and Python; no AST parsing, type inference, taint/data-flow analysis or broad language coverage is claimed. Full limitations in `docs/SAST_RULES.md`.
 - DAST checks are passive observations of a single authorized URL target and its redirect chain (GET-only, no auth flows, injection testing or crawling); TLS observations cannot test legacy protocol versions (<1.2) and do not analyze chains/revocation; header rules are presence-based. Full limitations in `docs/DAST_ENGINE.md`.
-- Policy-based exit code `1`, SARIF/HTML reporting, filtering, cloud/MCP/AI/integrations/web UI are not implemented yet.
+- Cloud API/MCP/AI/integrations/web UI are not implemented yet; SARIF rule `helpUri` uses the first finding reference and package findings without manifest paths omit physical locations. Full details in `docs/REPORTING.md`.
 - Central redaction is verified for local CLI/report output; cloud API/MCP/persistence output paths remain to be implemented and tested in Careers 8–9.
 - OSV requests send package ecosystem/name/version of resolved dependencies unless `sca.offline = true`; source code is not uploaded.
 - Capability-handle traversal to fully close concurrent filesystem race windows is deferred to Career 10 hardening (documented in ADR-0002).
@@ -63,4 +64,4 @@ Percentages are only reported for scope that is implemented, integrated, and ver
 
 ## Next executable task
 
-Career 8: reporting (canonical JSON, SARIF, HTML with safe escaping), finding filters by severity/category/status, CI exit-code policy (`policy.fail_on`), GitHub Actions/GitLab CI integration examples and a report validation suite.
+Career 9: cloud API, local agent, MCP server, external MCP client, AI provider abstraction and platform integrations (optional cloud architecture with tenant isolation, per docs/MCP_AND_INTEGRATIONS.md).

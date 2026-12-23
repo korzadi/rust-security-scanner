@@ -24,8 +24,8 @@ rss config validate [--config <PATH>]
 rss config show [--config <PATH>]
 rss config init [--output <PATH>] [--force]
 rss discover [PATH] [--format text|json] [--config <PATH>] [--progress] [--verbose]
-rss scan [PATH] [--format text|json] [--config <PATH>] [--progress]
-rss web-scan <URL> --confirm-authorized [--format text|json] [--config <PATH>] [--progress]
+rss scan [PATH] [--format text|json|sarif|html] [--config <PATH>] [--progress]
+rss web-scan <URL> --confirm-authorized [--format text|json|sarif|html] [--config <PATH>] [--progress]
 ```
 
 ### `rss discover`
@@ -66,16 +66,19 @@ scan fails with exit code `2`.
 - `PATH` defaults to `.` and must resolve to an existing directory; discovery
   uses the same symlink-safe, bounded policy and limits as `rss discover`.
 - `--format` defaults to `text`; `json` emits one versioned `ScanReport`
-  document on stdout (`schema_version` `1.0.0`). Reports are passed through
-  centralized redaction before output and never contain raw matched secret
-  values; findings carry only metadata, location, redacted evidence and a
-  truncated SHA-256 fingerprint.
+  document on stdout (`schema_version` `1.0.0`), `sarif` emits a SARIF 2.1.0
+  log and `html` emits a standalone escaped HTML document (see
+  `docs/REPORTING.md`). Reports are passed through centralized redaction
+  before output and never contain raw matched secret values; findings carry
+  only metadata, location, redacted evidence and a truncated SHA-256
+  fingerprint.
 - `--config` overrides `.rss.toml` discovery; the configuration is validated
   before scanning.
 - `--progress` writes redacted start/engine/completion lines to stderr.
 - Ctrl-C requests cooperative cancellation of discovery/analysis.
-- A `Completed` scan exits `0` even when findings exist or warning/info
-  diagnostics are present (CI fail-on policy is planned for Career 8).
+- A `Completed` scan exits `0` unless findings meet the `[policy].fail_on`
+  threshold after filters, in which case the scan exits `1` (CI exit policy,
+  see `docs/REPORTING.md`).
 - `CompletedWithErrors`, `Failed`, `Cancelled` or timed-out scans exit `3`;
   invalid usage/configuration/path inputs exit `2`.
 - Text output includes scan id/status/tool/timestamps/target, finding counts,
@@ -134,9 +137,10 @@ interaction exists. All other engines are reported as skipped for URL targets.
   before scanning.
 - `--progress` writes redacted progress lines to stderr.
 - Ctrl-C requests cooperative cancellation between requests.
-- Exit codes match `rss scan`: `Completed` exits `0` even with findings;
-  `CompletedWithErrors`/`Failed`/`Cancelled` exit `3`; invalid usage,
-  configuration, policy rejection or missing authorization exits `2`.
+- Exit codes match `rss scan`: `Completed` exits `0` unless findings meet
+  the CI policy (`1`); `CompletedWithErrors`/`Failed`/`Cancelled` exit `3`;
+  invalid usage, configuration, policy rejection or missing authorization
+  exits `2`.
 - Network safety: every hop — including redirect destinations — is re-resolved
   and re-validated against the policy in `docs/DAST_ENGINE.md`. Cloud
   metadata addresses and hostnames are always blocked; private/loopback
