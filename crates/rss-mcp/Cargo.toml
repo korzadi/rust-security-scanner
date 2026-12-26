@@ -1,0 +1,30 @@
+[package]
+name = "rss-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "MCP server for Rust Security Scanner (RSS)"
+
+[lints]
+workspace = true
+
+[dependencies]
+rss-core = { path = "../rss-core" }
+rss-api = { path = "../rss-api" }
+rss-dast = { path = "../rss-dast" }
+rss-sast = { path = "../rss-sast" }
+rss-sca = { path = "../rss-sca" }
+rss-secrets = { path = "../rss-secrets" }
+tokio = { workspace = true, features = ["io-std"] }
+axum = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tower = { workspace = true, features = ["util"] }

@@ -1,0 +1,25 @@
+[package]
+name = "rss-integrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "GitHub, GitLab and webhook integrations for Rust Security Scanner (RSS)"
+
+[lints]
+workspace = true
+
+[dependencies]
+rss-core = { path = "../rss-core" }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+url = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+tempfile = { workspace = true }

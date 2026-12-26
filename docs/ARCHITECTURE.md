@@ -39,51 +39,51 @@ The architecture prioritizes:
 
 All adapters invoke the same versioned core contracts.
 
-## 3. Proposed workspace
+## 3. Current workspace
 
-Implement modules only when their career begins; do not create empty placeholder crates.
+Modules are created when their career begins; there are no empty placeholder crates.
 
 ```text
 rust-security-scanner/
 ├── Cargo.toml
 ├── Cargo.lock
 ├── crates/
-│   ├── rss-core/
-│   ├── rss-cli/
-│   ├── rss-sast/
-│   ├── rss-sca/
-│   ├── rss-secrets/
-│   ├── rss-dast/
-│   ├── rss-report/
-│   ├── rss-policy/
-│   ├── rss-storage/
-│   ├── rss-api/
-│   └── rss-agent/
-├── web/
-├── tests/
-│   ├── integration/
-│   ├── fixtures/
-│   └── security/
+│   ├── rss-core/       # contracts, config, discovery, orchestration, redaction
+│   ├── rss-cli/        # `rss` binary (local, API server, agent, MCP, AI commands)
+│   ├── rss-secrets/    # secret detection engine
+│   ├── rss-sca/        # dependency inventory and OSV advisory matching
+│   ├── rss-sast/       # Rust/JS-TS/Python rules
+│   ├── rss-dast/       # passive authorized URL checks and network safety policy
+│   ├── rss-report/     # filters, policy, JSON/SARIF/HTML exporters
+│   ├── rss-ai/         # Cyber Core-only MCP client
+│   ├── rss-api/        # Axum HTTP API, SQLite store, client, static dashboard
+│   ├── rss-agent/      # project-scoped local agent
+│   └── rss-mcp/        # stdio JSON-RPC 2.0 MCP server
 ├── docs/
+├── tests/
 └── .github/
     └── workflows/
 ```
 
 ## 4. Technology choices
 
-Initial candidates, subject to a dependency and license review:
+Implemented choices (dependencies reviewed via the locked workspace graph):
 - Rust stable and Cargo workspaces.
 - `clap` for CLI parsing.
 - `tokio` for asynchronous execution.
 - `axum` for HTTP APIs.
-- `serde` for serialization.
-- `reqwest` for HTTP client functionality.
-- `sqlx` with SQLite locally and PostgreSQL in hosted deployments.
+- `serde` / `serde_json` / `toml` for serialization and configuration.
+- `reqwest` with rustls for outbound HTTP clients (redirects disabled for AI/API clients).
+- `rusqlite` (bundled SQLite) for current single-node cloud persistence;
+  PostgreSQL is not implemented.
+- `sha2` for token hashing/fingerprints; base64 cursors are validated.
 - JSON as the canonical interchange format.
-- SARIF for compatible static-analysis reporting.
-- HTML reports generated from validated internal models.
+- SARIF 2.1.0 for compatible static-analysis reporting.
+- Self-contained HTML reports generated from validated internal models.
 
-Do not add a crate merely because it is popular. Review maintenance, license, security advisories, transitive dependencies, and whether the capability is actually needed.
+Do not add a crate merely because it is popular. Review maintenance, license,
+security advisories, transitive dependencies, and whether the capability is
+actually needed.
 
 ## 5. Data flow
 

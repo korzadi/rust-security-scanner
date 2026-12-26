@@ -30,6 +30,7 @@ pub struct Config {
     pub policy: PolicyConfig,
     pub ai: AiConfig,
     pub integrations: IntegrationsConfig,
+    pub mcp_client: McpClientConfig,
 }
 
 /// Repository scanning and resource limit configuration.
@@ -236,16 +237,23 @@ impl Default for PolicyConfig {
 }
 
 /// Optional AI-assistance configuration. Disabled by default.
+///
+/// AI assistance is exclusive to Axyron Cyber Core. RSS does not support any
+/// other AI provider; without a configured Cyber Core endpoint, local scanning
+/// remains fully functional and AI-assisted features stay disabled.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct AiConfig {
     pub enabled: bool,
+    /// Must be `cyber-core`.
     pub provider: String,
+    /// Base URL of the Axyron Cyber Core deployment (MCP endpoint is `<base_url>/mcp`).
     pub base_url: Option<String>,
+    /// Optional model hint. Cyber Core owns model selection and routing.
     pub model: Option<String>,
-    /// Environment variable holding the provider key; keys are never stored in config.
+    /// Environment variable holding the Cyber Core bearer token; keys are never stored in config.
     pub api_key_env: Option<String>,
-    /// Must be explicitly enabled before source code may be sent.
+    /// Must be explicitly enabled before evidence snippets may be sent.
     pub allow_source_code: bool,
     pub timeout_seconds: u64,
     pub max_output_tokens: u32,
@@ -256,7 +264,7 @@ impl Default for AiConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            provider: "openai-compatible".into(),
+            provider: "cyber-core".into(),
             base_url: None,
             model: None,
             api_key_env: Some("RSS_AI_API_KEY".into()),
@@ -264,6 +272,149 @@ impl Default for AiConfig {
             timeout_seconds: 30,
             max_output_tokens: 800,
             max_input_chars: 12_000,
+        }
+    }
+}
+
+/// External MCP client configuration. Disabled by default; each configured
+/// server has an explicit URL, optional bearer-token environment variable and
+/// an allowlist of tool names.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct McpClientConfig {
+    pub enabled: bool,
+    pub timeout_seconds: u64,
+    pub max_response_bytes: usize,
+    /// Optional JSONL audit log path (no arguments or credentials are logged).
+    pub audit_log: Option<String>,
+    pub servers: Vec<ExternalMcpServerConfig>,
+}
+
+impl Default for McpClientConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            timeout_seconds: 10,
+            max_response_bytes: 1_048_576,
+            audit_log: None,
+            servers: Vec::new(),
+        }
+    }
+}
+
+/// One explicitly configured external MCP server.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ExternalMcpServerConfig {
+    pub name: String,
+    pub url: String,
+    /// Environment variable holding the optional bearer token.
+    pub auth_token_env: Option<String>,
+    /// Tool names the operator explicitly allows RSS to call.
+    pub allowed_tools: Vec<String>,
+}
+
+impl McpClientConfig {
+    /// Validate external MCP client configuration outside full [`Config`] parsing.
+    pub fn validate_config(&self) -> Result<()> {
+        let mut errors = Vec::new();
+        self.validate(&mut errors);
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(RssError::Config(errors.join("; ")))
+        }
+    }
+
+    fn validate(&self, errors: &mut Vec<String>) {
+        if self.timeout_seconds == 0 || self.timeout_seconds > 120 {
+            errors.push("mcp_client.timeout_seconds must be between 1 and 120".into());
+        }
+        if !(1_024..=4_194_304).contains(&self.max_response_bytes) {
+            errors.push("mcp_client.max_response_bytes must be between 1024 and 4194304".into());
+        }
+        if let Some(path) = &self.audit_log {
+            if path.trim().is_empty() || path.chars().any(char::is_control) {
+                errors.push("mcp_client.audit_log must be a non-empty printable path".into());
+            }
+        }
+        if self.servers.len() > 16 {
+            errors.push("mcp_client.servers may define at most 16 servers".into());
+        }
+        if self.enabled && self.servers.is_empty() {
+            errors.push(
+                "mcp_client.servers must not be empty when mcp_client.enabled is true".into(),
+            );
+        }
+        let mut names = std::collections::BTreeSet::new();
+        for server in &self.servers {
+            let name = server.name.trim();
+            if name.is_empty()
+                || name.len() > 64
+                || !name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            {
+                errors.push(
+                    "mcp_client server names must be 1-64 characters using letters, digits, '-' or '_'"
+                        .into(),
+                );
+            } else if !names.insert(name.to_string()) {
+                errors.push(format!(
+                    "mcp_client.servers contains duplicate server name '{name}'"
+                ));
+            }
+            validate_url_field(
+                &format!("mcp_client server '{}' url", server.name),
+                &server.url,
+                is_loopback_http_url(&server.url),
+                errors,
+            );
+            if let Ok(url) = url::Url::parse(&server.url) {
+                if url.query().is_some() || url.fragment().is_some() {
+                    errors.push(format!(
+                        "mcp_client server '{}' url must not contain query or fragment",
+                        server.name
+                    ));
+                }
+            }
+            if let Some(env_name) = &server.auth_token_env {
+                if env_name.trim().is_empty()
+                    || !env_name
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    errors.push(format!(
+                        "mcp_client server '{}' auth_token_env must be a valid environment variable name",
+                        server.name
+                    ));
+                }
+            }
+            if server.allowed_tools.is_empty() {
+                errors.push(format!(
+                    "mcp_client server '{}' allowed_tools must not be empty",
+                    server.name
+                ));
+            }
+            if server.allowed_tools.len() > 64 {
+                errors.push(format!(
+                    "mcp_client server '{}' allows at most 64 tools",
+                    server.name
+                ));
+            }
+            for tool in &server.allowed_tools {
+                if tool.is_empty()
+                    || tool.len() > 128
+                    || !tool
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+                {
+                    errors.push(format!(
+                        "mcp_client server '{}' contains an invalid tool name",
+                        server.name
+                    ));
+                }
+            }
         }
     }
 }
@@ -375,6 +526,7 @@ impl Config {
         self.policy.validate(&mut errors);
         self.ai.validate(&mut errors);
         self.integrations.validate(&mut errors);
+        self.mcp_client.validate(&mut errors);
         if errors.is_empty() {
             Ok(())
         } else {
@@ -584,9 +736,23 @@ impl PolicyConfig {
 }
 
 impl AiConfig {
+    /// Validate AI configuration outside full [`Config`] parsing.
+    pub fn validate_config(&self) -> Result<()> {
+        let mut errors = Vec::new();
+        self.validate(&mut errors);
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(RssError::Config(errors.join("; ")))
+        }
+    }
+
     fn validate(&self, errors: &mut Vec<String>) {
-        if !matches!(self.provider.as_str(), "openai-compatible" | "ollama") {
-            errors.push("ai.provider must be openai-compatible or ollama".into());
+        if self.provider != "cyber-core" {
+            errors.push(
+                "ai.provider must be cyber-core (RSS AI is only compatible with Axyron Cyber Core)"
+                    .into(),
+            );
         }
         if self.timeout_seconds == 0 || self.timeout_seconds > 300 {
             errors.push("ai.timeout_seconds must be between 1 and 300".into());
@@ -597,34 +763,29 @@ impl AiConfig {
         if !(256..=200_000).contains(&self.max_input_chars) {
             errors.push("ai.max_input_chars must be between 256 and 200000".into());
         }
+        if let Some(base_url) = &self.base_url {
+            let allow_http = is_loopback_http_url(base_url);
+            validate_url_field("ai.base_url", base_url, allow_http, errors);
+        }
         if self.enabled {
-            match &self.base_url {
-                Some(base_url) => {
-                    validate_url_field("ai.base_url", base_url, self.provider == "ollama", errors)
-                }
-                None => errors.push("ai.base_url is required when ai.enabled is true".into()),
-            }
             if self
-                .model
+                .base_url
                 .as_deref()
                 .map(str::trim)
                 .unwrap_or_default()
                 .is_empty()
             {
-                errors.push("ai.model is required when ai.enabled is true".into());
+                errors.push("ai.base_url is required when ai.enabled is true".into());
             }
-            if self.provider == "openai-compatible"
-                && self
-                    .api_key_env
-                    .as_deref()
-                    .map(str::trim)
-                    .unwrap_or_default()
-                    .is_empty()
+            if self
+                .api_key_env
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or_default()
+                .is_empty()
             {
-                errors.push("ai.api_key_env is required for openai-compatible providers".into());
+                errors.push("ai.api_key_env is required when ai.enabled is true".into());
             }
-        } else if let Some(base_url) = &self.base_url {
-            validate_url_field("ai.base_url", base_url, self.provider == "ollama", errors);
         }
         if let Some(env_name) = &self.api_key_env {
             if env_name.trim().is_empty()
@@ -636,6 +797,16 @@ impl AiConfig {
             }
         }
     }
+}
+
+fn is_loopback_http_url(value: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(value) else {
+        return false;
+    };
+    if parsed.scheme() != "http" {
+        return false;
+    }
+    matches!(parsed.host_str(), Some("localhost" | "127.0.0.1" | "::1"))
 }
 
 impl IntegrationsConfig {
@@ -764,7 +935,50 @@ mod tests {
         assert!(Config::parse_str("[ai]\nenabled = true\n").is_err());
         let err = Config::parse_str("[ai]\nenabled = true\n").unwrap_err();
         assert!(err.to_string().contains("ai.base_url"));
-        assert!(err.to_string().contains("ai.model"));
+
+        let err = Config::parse_str(
+            "[ai]\nenabled = true\nbase_url = \"https://core.example.test\"\napi_key_env = \"\"\n",
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("ai.api_key_env"));
+    }
+
+    #[test]
+    fn ai_provider_is_exclusive_to_cyber_core() {
+        assert_eq!(AiConfig::default().provider, "cyber-core");
+
+        for provider in ["openai-compatible", "ollama", "anthropic"] {
+            let text = format!(
+                "[ai]\nenabled = true\nprovider = \"{provider}\"\nbase_url = \"https://core.example.test\"\n"
+            );
+            let err = Config::parse_str(&text).unwrap_err();
+            assert!(err.to_string().contains("ai.provider must be cyber-core"));
+        }
+
+        let parsed = Config::parse_str(
+            "[ai]\nenabled = true\nprovider = \"cyber-core\"\nbase_url = \"https://core.example.test\"\n",
+        )
+        .unwrap();
+        assert!(parsed.ai.enabled);
+        assert_eq!(parsed.ai.provider, "cyber-core");
+        assert!(parsed.ai.model.is_none());
+    }
+
+    #[test]
+    fn ai_base_url_allows_loopback_http_only() {
+        let loopback =
+            Config::parse_str("[ai]\nenabled = true\nbase_url = \"http://127.0.0.1:8080\"\n");
+        assert!(loopback.is_ok());
+
+        let remote =
+            Config::parse_str("[ai]\nenabled = true\nbase_url = \"http://core.example.test\"\n")
+                .unwrap_err();
+        assert!(remote.to_string().contains("ai.base_url must use https"));
+
+        let credentials =
+            Config::parse_str("[ai]\nbase_url = \"https://user:pass@core.example.test\"\n")
+                .unwrap_err();
+        assert!(credentials.to_string().contains("embedded credentials"));
     }
 
     #[test]

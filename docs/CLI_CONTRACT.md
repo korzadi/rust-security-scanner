@@ -26,6 +26,48 @@ rss config init [--output <PATH>] [--force]
 rss discover [PATH] [--format text|json] [--config <PATH>] [--progress] [--verbose]
 rss scan [PATH] [--format text|json|sarif|html] [--config <PATH>] [--progress]
 rss web-scan <URL> --confirm-authorized [--format text|json|sarif|html] [--config <PATH>] [--progress]
+rss serve [--bind <IP:PORT>] [--database <PATH>] [--bootstrap-token-env <ENV>]
+          [--max-projects <N>] [--max-agents <N>] [--max-active-scans <N>]
+          [--max-requests-per-minute <N>] [--tls-cert <PATH>] [--tls-key <PATH>]
+          [--cookie-secure] [--database-key-env <ENV>]
+          [--require-database-encryption] [--allow-unverified-domains]
+          [--dns-server <IP:PORT>] [--retention-days <DAYS>]
+          [--backup-dir <PATH>] [--backup-interval-hours <HOURS>]
+rss agent enroll --api-url <URL> --project-id <ID> [--name <NAME>]
+                 [--token-env <ENV>] [--output <PATH>] [--force]
+rss agent run [--state <PATH>] [--config <PATH>] [--poll-interval <SECS>]
+              [--once] [--max-jobs <N>]
+rss agent import [PATH] [--state <PATH>] [--config <PATH>] [--upload-source]
+rss agent revoke [--state <PATH>]
+rss mcp [--http <IP:PORT>] [--auth-token-env <ENV>]
+        [--max-requests-per-minute <N>] [--tls-cert <PATH>] [--tls-key <PATH>]
+rss mcp-client list [--config <PATH>] [--format text|json]
+rss mcp-client call <SERVER> <TOOL> [--arguments <JSON> | --arguments-file <PATH>]
+                    [--config <PATH>] [--format text|json]
+rss db backup --database <PATH> --output <PATH> [--key-env <ENV>] [--force]
+rss db purge --database <PATH> --retention-days <DAYS> [--key-env <ENV>]
+             [--format text|json]
+rss source get <SCAN_ID> [--api-url <URL>] [--token-env <ENV>] --output <DIR>
+               [--force]
+rss integrate github-issue --report <PATH> --repo <OWNER/REPO>
+                           [--finding-id <ID>] [--label <LABEL>]...
+                           [--token-env <ENV>] [--config <PATH>] [--format text|json]
+rss integrate github-status --report <PATH> --repo <OWNER/REPO> --sha <SHA>
+                            [--state success|failure|pending] [--context <NAME>]
+                            [--target-url <URL>] [--token-env <ENV>]
+                            [--config <PATH>] [--format text|json]
+rss integrate gitlab-issue --report <PATH> --project-id <ID>
+                           [--finding-id <ID>] [--label <LABEL>]...
+                           [--token-env <ENV>] [--config <PATH>] [--format text|json]
+rss integrate gitlab-status --report <PATH> --project-id <ID> --sha <SHA>
+                            [--state success|failure|pending] [--name <NAME>]
+                            [--target-url <URL>] [--token-env <ENV>]
+                            [--config <PATH>] [--format text|json]
+rss integrate webhook --report <PATH> --url <URL> [--event <NAME>]
+                      [--secret-env <ENV>] [--config <PATH>] [--format text|json]
+rss ai explain <REPORT> --finding-id <ID> [--config <PATH>] [--format text|json]
+rss ai interpret-risk <REPORT> --finding-id <ID> [--config <PATH>] [--format text|json]
+rss ai summarize <REPORT> [--config <PATH>] [--format text|json]
 ```
 
 ### `rss discover`
@@ -157,6 +199,174 @@ Example:
 rss web-scan https://example.example --confirm-authorized --format json
 rss web-scan http://127.0.0.1:8080/ --confirm-authorized --progress --config ./lab/.rss.toml
 ```
+
+### `rss serve`
+
+Runs the optional cloud API server (`rss-api`) backed by SQLite and serves the
+static dashboard at `/` and `/ui`. See `docs/CLOUD_API.md` for the full route
+list, roles/scopes, quotas, report sanitization and security model.
+
+- `--bind` defaults to `127.0.0.1:8080` (valid `IP:PORT`; port `0` selects an
+  ephemeral port). `--database` defaults to `rss-cloud.sqlite3`.
+- `--bootstrap-token-env` names the environment variable holding the bootstrap
+  owner bearer token (default `RSS_BOOTSTRAP_TOKEN`); it must exist, be
+  16-512 printable characters and is stored hashed. The token is never printed.
+- Quotas default to 100 projects, 50 active agents/project and 20 active
+  scans/project; rate limiting defaults to 240 requests/minute per token/agent.
+  Zero values are rejected.
+- Multi-user authentication: `POST /v1/auth/login` creates HttpOnly
+  `SameSite=Lax` sessions (Secure with TLS or `--cookie-secure`), passwords are
+  Argon2id-hashed, and owners manage users through `/v1/users`. Optional OIDC
+  SSO is configured through `RSS_OIDC_ISSUER`, `RSS_OIDC_CLIENT_ID`,
+  `RSS_OIDC_CLIENT_SECRET`, `RSS_OIDC_REDIRECT_URI`,
+  `RSS_OIDC_AUTO_PROVISION`, `RSS_OIDC_DEFAULT_ROLE` and
+  `RSS_OIDC_ALLOWED_EMAIL_DOMAINS`. Optional initial admin credentials come from
+  both `RSS_ADMIN_EMAIL` and `RSS_ADMIN_PASSWORD` (both required together).
+- `--tls-cert`/`--tls-key` load PEM TLS material (key must not be group/world
+  accessible); both flags must be supplied together.
+- `--database-key-env` (default `RSS_DB_ENCRYPTION_KEY`) reads a 64-hex-character
+  SQLCipher key; `--require-database-encryption` refuses startup without it.
+- URL scan targets must be covered by a verified project domain unless
+  `--allow-unverified-domains` is passed. `--dns-server IP:PORT` overrides the
+  system resolver used for TXT verification.
+- `--retention-days` (default 90, `0` disables, max 3650) runs an hourly
+  database retention purge. `--backup-dir` writes periodic online SQLCipher-aware
+  backups every `--backup-interval-hours` (1-168, default 24) with names
+  `rss-backup-<unix-millis>.sqlite3`; existing files are never overwritten.
+- Startup prints the listening URL, dashboard URL, database path/encryption state
+  and bootstrap token source to stderr (never the token).
+- Missing/invalid bootstrap token, invalid bind/flag values or unusable
+  database exit `2`/`3` with a redacted error.
+
+### `rss agent`
+
+Operates a local agent that uses project-scoped credentials against the cloud
+API. Commands never print bearer tokens and the state file is created with mode
+`0600` on Unix; reading a state file accessible by group/others is refused.
+
+- `agent enroll`: reads the owner/project-scoped user token from the environment
+  variable named by `--token-env` (default `RSS_API_TOKEN`), calls
+  `POST /v1/agents/enroll`, and writes `--output` (default `rss-agent.json`)
+  with `base_url`, `agent_id`, `project_id` and the one-time agent `token`.
+  Refuses to overwrite an existing file unless `--force` is passed.
+- `agent run`: heartbeats, claims queued URL scans for the agent's project,
+  executes passive DAST with the configured `[dast]`/`[scan]` settings and
+  submits redacted reports (evidence snippets stripped server-side too). Polls
+  every `--poll-interval` seconds (1-300) unless `--once` or `--max-jobs N`;
+  Ctrl-C requests cancellation and exits cleanly. A revoked agent fails closed.
+- `agent import [PATH]`: scans a local repository, imports the redacted report
+  as a repository scan job and prints the resulting `ApiScanJob` JSON. Source
+  is **not** uploaded by default. `--upload-source` is an explicit opt-in that
+  uploads a bounded snapshot (max 500 files / 1,500,000 characters) after the
+  report through the separate `/source` endpoint; discovery exclusions still
+  apply. The API additionally enforces opt-in, relative-path validation, size
+  limits and one upload per imported scan.
+- `agent revoke`: revokes the agent's own credentials and removes the state
+  file. A missing state file is a configuration error (exit `2`).
+
+### `rss mcp`
+
+Runs the MCP server (newline-delimited JSON-RPC 2.0, protocol version
+`2025-06-18`). Without `--http`, stdio is used. Credentials for API tools are
+read only from `RSS_API_URL` and `RSS_API_TOKEN`; missing/invalid values fail
+closed with exit `2`. Tool schemas, limits, tool list and MCP security
+constraints are documented in `docs/CLOUD_API.md` and
+`docs/MCP_AND_INTEGRATIONS.md`. stdout carries only JSON-RPC messages.
+
+With `--http IP:PORT`, serves Streamable HTTP at `/mcp` (POST/DELETE; GET
+returns `405`). Every HTTP request requires the bearer token in the environment
+variable named by `--auth-token-env` (default `RSS_MCP_HTTP_TOKEN`, 16-512
+printable characters). `--max-requests-per-minute` defaults to 240 and must be
+at least 1. Sessions are tracked by `Mcp-Session-Id`, bounded in memory with
+expiry, and bodies/results are bounded. `--tls-cert` and `--tls-key` enable
+HTTPS and must be passed together.
+
+### `rss mcp-client`
+
+Optional client for explicitly configured external MCP servers. The related
+`[mcp_client]` configuration is disabled by default and validates server URLs
+(HTTPS or loopback HTTP, no query/fragment), unique server names, non-empty
+`allowed_tools` allowlists (at most 64), optional bearer token environment
+variables, timeouts (1-120 seconds), response size bounds and an optional JSONL
+audit path. SSL verification of the remote server is not bypassed.
+
+- `mcp-client list`: queries each configured external server's `tools/list` and
+  prints configured/available allowlisted tools in text or JSON.
+- `mcp-client call <SERVER> <TOOL>`: invokes only an allowlisted tool on a
+  configured server. Arguments are a JSON object supplied inline with
+  `--arguments` or read from `--arguments-file` (not both). Output is bounded
+  and redacted before printing.
+- Missing or disabled configuration, disallowed tools, invalid URLs or absent
+  token variables fail closed with exit `2` (or the mapped error code).
+
+### `rss db`
+
+Administrative database commands for the cloud API database. A key is read
+from `--key-env` (default `RSS_DB_ENCRYPTION_KEY`) when the database is
+SQLCipher-encrypted; invalid/missing keys fail.
+
+- `db backup --database <PATH> --output <PATH>`: creates a consistent online
+  backup, preserving encryption when the source is encrypted. Refuses to
+  overwrite an existing output unless `--force` is passed.
+- `db purge --database <PATH> --retention-days <DAYS> [--format text|json]`:
+  deletes scans/findings/source uploads and audit events older than the cutoff
+  (1-3650 days) plus expired sessions, and prints deletion counts.
+
+### `rss source`
+
+- `source get <SCAN_ID> --output <DIR>`: downloads an explicitly uploaded source
+  snapshot through `GET /v1/scans/{id}/source` using an owner token. The API URL
+  comes from `--api-url` or `RSS_API_URL`; the token comes from the environment
+  variable named by `--token-env` (default `RSS_API_TOKEN`). Server-provided
+  relative paths are validated (no absolute paths, `..`, backslashes or drive
+  prefixes), writes are confined to the canonical output directory, and
+  symlinks are never overwritten. Existing files require `--force`.
+
+### `rss integrate`
+
+Sends redacted report/finding data to configured external platforms. Tokens
+and signing secrets are read from the named environment variables at runtime
+(`GITHUB_TOKEN`/`GITLAB_TOKEN` defaults), never from config files. Base URLs,
+timeouts, retry count and webhook HTTP opt-in come from `[integrations]`
+(`github_base_url`, `gitlab_base_url`, `webhook_timeout_seconds`,
+`webhook_max_retries`, `allow_http_webhooks`).
+
+- `integrate github-issue`: creates a GitHub issue for one finding
+  (`--finding-id`) or every finding (optionally with `--label` repeats). Uses a
+  deterministic `rss-finding:<id>` marker to search for and reuse an existing
+  issue instead of duplicating it.
+- `integrate github-status`: posts a commit status for `--sha` with optional
+  derived or explicit `--state`, `--context` (default `rss/security`) and
+  `--target-url`.
+- `integrate gitlab-issue` / `integrate gitlab-status`: equivalent GitLab
+  operations using numeric `--project-id` and `--name` for the status name.
+- `integrate webhook`: delivers the redacted, snippet-free report payload with
+  `X-RSS-Event`, `X-RSS-Delivery-Id` and optional HMAC-SHA256 `X-RSS-Signature`
+  (`sha256=...`) when `--secret-env` names a signing secret. Retries are
+  bounded to retryable statuses (408/429/5xx) with short backoff.
+- `--format` supports `text` and `json`; `--report` must be a `ScanReport` JSON
+  document with `schema_version` `1.0.0`. Secrets are redacted before any
+  request; HTML/control-character handling follows centralized redaction.
+
+### `rss ai`
+
+Optional AI-assisted analysis exclusively through Axyron Cyber Core MCP
+(`crates/rss-ai`); no other provider is supported. AI is disabled by default
+and these commands are the only CLI paths that contact Cyber Core.
+
+- Input is a `ScanReport` JSON file with `schema_version` `1.0.0` (for example
+  output from `rss scan --format json`). `--finding-id` must match a finding in
+  that report; unknown findings fail with exit `2` without network calls.
+- `--format text` includes an unverified-advice banner and escapes control
+  characters from Cyber Core output; `--format json` emits the structured result.
+- Requires `[ai] enabled = true`, `provider = "cyber-core"`, a valid HTTPS (or
+  loopback HTTP) `base_url`, and the bearer token in the configured
+  `api_key_env`. Missing token/disabled config/provider errors exit `2`.
+- Requests contain redacted, bounded finding context; evidence snippets are
+  omitted unless `ai.allow_source_code = true`. Missing required Cyber Core AI
+  tools fail closed with a clear error (no provider fallback).
+- See [Conexión con Cyber Core](../CONEXION_CYBER_CORE.md) for configuration,
+  contracts and verification.
 
 ## Stable exit codes
 
