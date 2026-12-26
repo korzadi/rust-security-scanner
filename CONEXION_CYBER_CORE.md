@@ -145,10 +145,19 @@ rss ai interpret-risk report.json --finding-id RSS-SECRET-001 --format json
 - En Cyber Core, `tests/server/test_mcp.py` cubre la exposición de las tres
   herramientas, sus contratos de respuesta, validación y límites de entrada,
   requisito de suscripción de pago activa, auditoría y ausencia de fuga de URLs.
+- `scripts/smoke_cyber_core.py` ejecuta una prueba local cruzada real contra un
+  servidor Cyber Core real en proceso con clave Ed25519 efímera y un tenant de
+  pago y otro sin suscripción: ejecuta `rss scan` y los comandos `rss ai`
+  reales, y verifica handshake MCP, respuestas, auditoría, rechazo sin
+  suscripción, ausencia del secreto crudo y de snippets en las peticiones.
+  Requiere el checkout hermano de Cyber Core y su entorno Python de desarrollo.
 
 Comandos de verificación:
 
 ```bash
 cargo test -p rss-ai --all-targets
 cargo test -p rss-cli --test cli_cloud_ai
+cargo build -p rss-cli
+../Axyron-Cyber-Core/.venv/bin/python scripts/smoke_cyber_core.py \
+  --cyber-core ../Axyron-Cyber-Core --rss-bin target/debug/rss
 ```

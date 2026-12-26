@@ -9,7 +9,7 @@ verified by executed tests.
 | Current career | 10 — Hardening, packaging and pilot release (completed technical scope); Career 9 cloud/agent/MCP/integrations/AI completed |
 | Branch | `main` |
 | Product completion verified | 100% of the documented MVP implementation scope: local CLI + config/discovery, secret detection, SCA, SAST, passive DAST, JSON/SARIF/HTML reporting + CI policy, cloud API + SQLite/SQLCipher + dashboard, multi-user auth/OIDC SSO, DNS domain verification, backups/retention, source upload/retrieval, local agent, stdio and Streamable HTTP MCP server, external MCP client, GitHub/GitLab/webhook integrations, Cyber Core-only AI client/CLI integration, hardening/release verification |
-| Blockers | External commercial validation (Gates A–C), external cloud connectors beyond MVP, automated advisory-database tooling (`cargo-audit`/`cargo-deny` not installed), live Cyber Core deployment credentials/signing keys are outside this environment; no technical blocker in the implemented scope. Environment note: `cargo-audit`/`cargo-deny` are not installed; network-dependent OSV/DAST/OIDC/DNS/Cyber Core/integration tests use local fixtures/mock servers. |
+| Blockers | External commercial validation (Gates A–C), external cloud connectors beyond MVP, automated advisory-database tooling (`cargo-audit`/`cargo-deny` not installed), live production Cyber Core deployment credentials/signing keys are outside this environment; no technical blocker in the implemented scope. Local cross-service smoke with a real in-process Cyber Core server passed (`scripts/smoke_cyber_core.py`). Environment note: `cargo-audit`/`cargo-deny` are not installed; network-dependent OSV/DAST/OIDC/DNS/Cyber Core/integration tests use local fixtures/mock servers. |
 
 ## Career status
 
@@ -39,6 +39,7 @@ verified by executed tests.
 | 10 | `cargo install --path crates/rss-cli --root /tmp/rss-cli-install --locked --offline` | pass; installed binary SHA-256 `765b6e9e43de1e373f9164a480a3c768396fd109197708a5397a14b63ec6bc5c` |
 | 10 | `/tmp/rss-cli-install/bin/rss --version`; `rss scan . --format json` in a temporary repository | pass: `rss 0.1.0`, scan `completed`, `schema_version` `1.0.0`, exit `0` |
 | 10 | `cargo metadata --format-version 1 --locked` license metadata audit | pass: 230 third-party packages, all declare license metadata; none missing |
+| cross-service | `../Axyron-Cyber-Core/.venv/bin/python scripts/smoke_cyber_core.py --cyber-core ../Axyron-Cyber-Core --rss-bin target/debug/rss` | pass: `ok: true`; real `rss scan` + `rss ai` explain/interpret-risk/summarize against an in-process Cyber Core server; MCP handshake, paid-tenant audit, redaction/snippet omission and unpaid-tenant denial verified |
 
 Test breakdown (317): `rss-core` 74 unit + 3 schema; `rss-secrets` 13 unit +
 4 fixture evaluation; `rss-sca` 31 unit + 7 engine; `rss-sast` 17 unit + 3
@@ -134,10 +135,13 @@ cloud/agent/MCP/AI.
   Full limitations in `docs/MCP_AND_INTEGRATIONS.md`.
 - Cyber Core publishes the required AI MCP tools
   (`ai_explain_finding`, `ai_interpret_risk`, `ai_summarize_report`) with
-  deterministic bounded advisory output; RSS client/CLI tests use a mock Cyber
-  Core endpoint and Cyber Core's own test suite verifies the tools. Live
-  cross-service deployment validation and external model quality remain outside
-  the local test suite. See `CONEXION_CYBER_CORE.md`.
+  deterministic bounded advisory output. RSS client/CLI unit tests use a mock
+  Cyber Core endpoint, Cyber Core's own test suite verifies the tools, and
+  `scripts/smoke_cyber_core.py` passed a local cross-service smoke test against
+  a real in-process Cyber Core server (paid-tenant audit, redaction, snippets
+  omitted, unpaid-tenant denial). Live production deployment validation and
+  external model quality remain outside the local test suite. See
+  `CONEXION_CYBER_CORE.md`.
 - Chat notifications, other issue trackers and IDE extensions are not
   implemented; CI integration uses the local CLI, reports and the implemented
   GitHub/GitLab/webhook connectors.
@@ -159,8 +163,10 @@ cloud/agent/MCP/AI.
 ## Next executable task
 
 Technical MVP/release-candidate scope is complete and verified. Remaining work
-is external: provision a live Cyber Core deployment with signing keys and
-run cross-service smoke checks, add an advisory-database/license-policy CI gate
+is external: provision a production Cyber Core deployment with signing keys and
+run production smoke checks (local cross-service smoke against a real
+in-process Cyber Core server is already verified via
+`scripts/smoke_cyber_core.py`), add an advisory-database/license-policy CI gate
 (`cargo-audit`/`cargo-deny`) in an environment where those tools are installed,
 execute commercial validation Gates A–C, and add optional follow-up connectors
 if product priorities require them. Changes are committed as requested; see

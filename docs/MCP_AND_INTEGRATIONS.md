@@ -277,6 +277,6 @@ Implemented safeguards across these boundaries:
 | RSS MCP server over stdio (9 tools, strict schemas, bounds, authz) | Implemented and tested |
 | RSS MCP server over Streamable HTTP (bearer auth, sessions, rate/body limits, optional TLS) | Implemented; HTTP transport tested; TLS handler code present without a dedicated TLS test |
 | External MCP client (disabled by default, allowlists, bounds, redaction, audit) | Implemented and tested against a local mock server |
-| Cyber Core-only AI client and CLI commands | Implemented and tested against mock Cyber Core; Cyber Core publishes the three AI tools; fails closed when a deployment omits them |
+| Cyber Core-only AI client and CLI commands | Implemented and tested against mock Cyber Core and a real local in-process Cyber Core server (`scripts/smoke_cyber_core.py`); Cyber Core publishes the three AI tools; fails closed when a deployment omits them |
 | GitHub/GitLab issues, commit statuses and signed outbound webhooks | Implemented and tested against mock servers |
 | Chat notifications / other issue trackers / IDE extensions | Not implemented (documented limitation) |

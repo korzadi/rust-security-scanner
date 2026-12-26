@@ -221,9 +221,12 @@ cd /tmp/rss-smoke-repo && /tmp/rss-cli-install/bin/rss scan . --format json
 ## Known limitations and unresolved defects
 
 - No open release-blocking defect in the implemented scope.
-- RSS AI test coverage uses a mock Cyber Core endpoint. Cyber Core publishes
-  the three required AI MCP tools and covers them in its own server test suite;
-  live cross-service deployment validation is outside this repository's tests.
+- The Rust test suite uses a mock Cyber Core endpoint. Cyber Core publishes the
+  three required AI MCP tools and covers them in its own server test suite; a
+  local cross-service smoke test (`scripts/smoke_cyber_core.py`) against a real
+  in-process Cyber Core server passed (paid-tenant audit, redaction/snippet
+  omission, unpaid-tenant denial). Live production deployment validation remains
+  outside this repository's tests.
 - SQLite/SQLCipher is single-node; no replication or multi-node clustering.
   Key rotation/rekeying is not implemented.
 - OIDC SSO supports RS256 ID tokens only; SAML is not implemented; pending

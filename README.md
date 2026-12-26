@@ -100,16 +100,18 @@ persistence, multi-user login/OIDC, domain verification, backups/retention and
 dashboard, local agent, stdio and Streamable HTTP MCP server, disabled-by-default
 external MCP client, GitHub/GitLab/signed-webhook connectors, and the Cyber
 Core-only AI client/CLI integration. The workspace test suite (317 tests),
-formatting, clippy (`-D warnings`), release build and clean installation smoke
-tests pass; see `docs/EXECUTION_REPORT.md` and `docs/careers/` for exact
-commands and evidence.
+formatting, clippy (`-D warnings`), release build, clean installation smoke
+tests and a local cross-service smoke test against a real Cyber Core server
+fixture (`scripts/smoke_cyber_core.py`) pass; see `docs/EXECUTION_REPORT.md`
+and `docs/careers/` for exact commands and evidence.
 
 Known non-implemented items and untested paths are listed in the
 documentation: PostgreSQL/multi-node replication, database key rotation, SAML
 and chat/other-tracker connectors, MCP resources/prompts content and SSE
 streaming, dedicated end-to-end TLS tests (TLS serving code exists), automated
 RSS dependency advisory scanning via `cargo-audit`/`cargo-deny`, and live
-Cyber Core deployment credentials/cross-service validation. Commercial validation
+production Cyber Core deployment credentials/validation (local cross-service
+smoke testing is verified). Commercial validation
 (interviews, pilots, paid commitments) is outside this technical repository. RSS
 is an assessment tool: a clean scan does not prove that an application is
 secure.

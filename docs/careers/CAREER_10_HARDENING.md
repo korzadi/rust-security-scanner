@@ -144,7 +144,9 @@ Results:
   gate were not executed; license metadata was audited via `cargo metadata`.
 - Cyber Core publishes the required AI MCP tools (`ai_explain_finding`,
   `ai_interpret_risk`, `ai_summarize_report`) with deterministic bounded
-  advisory output; live cross-service deployment validation remains external.
+  advisory output; a local cross-service smoke test against a real in-process
+  Cyber Core server passed via `scripts/smoke_cyber_core.py`; live production
+  deployment validation remains external.
 - SQLite/SQLCipher is single-node: no replication/multi-node clustering and no
   database key rotation/rekeying.
 - OIDC supports RS256 ID tokens only; SAML is not implemented; OIDC pending
@@ -183,8 +185,8 @@ Technical release candidate for `0.1.0` is accepted for local/technical pilot
 installation: all workspace tests, formatting, clippy, release build and clean
 installation smoke checks pass, and no release-blocking defect is known in the
 implemented scope. External commercial pilot validation, automated
-advisory-database/license-policy tooling and live Cyber Core deployment checks
-remain follow-up work.
+advisory-database/license-policy tooling and live production Cyber Core
+deployment checks remain follow-up work (local cross-service smoke is verified).
 
 ## Commit identifier
 

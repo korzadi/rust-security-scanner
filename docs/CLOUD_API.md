@@ -405,6 +405,10 @@ Executed tests (current workspace: **317 passed, 0 failed**; see
   enroll/run/revoke with private state file, `rss mcp` stdio flow and AI
   commands against a mock Cyber Core endpoint. Cyber Core's own
   `tests/server/test_mcp.py` covers the published AI tools.
+- `scripts/smoke_cyber_core.py`: local cross-service smoke test against a real
+  in-process Cyber Core server (real `rss scan` + `rss ai`
+  explain/interpret-risk/summarize, paid-tenant audit, redaction and snippet
+  omission, unpaid-tenant denial).
 
 ## 8. Known limitations
 
